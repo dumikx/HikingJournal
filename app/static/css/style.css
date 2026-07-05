@@ -208,6 +208,19 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
          border: 1.5px solid var(--line); border-left: 6px solid var(--ink);
          padding: 14px 18px; font-size: 15px; }
 
+/* ---------- ganduri ---------- */
+.thought-form { max-width: 640px; margin-bottom: 28px; }
+.thought-form textarea { min-height: 90px; width: 100%; }
+.thought-list { display: grid; gap: 14px; max-width: 640px; }
+.thought { background: var(--card); border: 1.5px solid var(--line);
+           border-left: 6px solid var(--ink); padding: 12px 16px; }
+.thought-meta { display: flex; justify-content: space-between; align-items: center;
+                font-family: var(--mono); font-size: 12px; color: #5a675f;
+                margin-bottom: 6px; }
+.thought-meta .btn-danger { font-size: 11px; padding: 2px 7px; }
+.thought-body { white-space: pre-wrap; font-size: 15px; }
+.thought-empty { font-family: var(--mono); font-size: 14px; color: #5a675f; }
+
 /* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.
    Dublam clasa ca sa batem .pswp__button { width: 50px } din photoswipe.css,
    care se incarca dupa fisierul asta. */

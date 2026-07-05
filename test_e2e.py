@@ -320,4 +320,21 @@ with app.app_context():
     assert Trail.query.count() == 0 and Photo.query.count() == 0
 print("stergere tura (cascade + storage): OK")
 
+# --- ganduri: scriere, listare, gol respins, stergere ---
+r = c.post("/ganduri", data={"body": "Muntele nu se grăbește niciodată."},
+           follow_redirects=True)
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and "Muntele nu se grăbește niciodată." in html
+assert "1 până acum" in html
+r = c.post("/ganduri", data={"body": "   "}, follow_redirects=True)
+assert "Gândul e gol" in r.get_data(as_text=True), "gandul gol trebuia respins"
+with app.app_context():
+    from app.models import Thought
+    th_id = Thought.query.first().id
+r = c.post(f"/ganduri/{th_id}/delete", follow_redirects=True)
+assert "Nimic scris încă" in r.get_data(as_text=True)
+with app.app_context():
+    assert Thought.query.count() == 0
+print("ganduri (scriere + gol respins + stergere): OK")
+
 print("\nTOATE TESTELE AU TRECUT")

@@ -1,0 +1,41 @@
+from datetime import timedelta
+
+from flask import current_app, flash, redirect, render_template, request, url_for
+from flask_login import login_required
+
+from ..extensions import db
+from ..models import Thought
+from . import bp
+
+
+def _local(dt):
+    """created_at e in UTC; afisam in ora Romaniei (offsetul din config)."""
+    return dt + timedelta(hours=current_app.config["PHOTO_TZ_OFFSET_HOURS"])
+
+
+@bp.route("/ganduri")
+@login_required
+def index():
+    thoughts = Thought.query.order_by(Thought.created_at.desc()).all()
+    return render_template("thoughts.html", thoughts=thoughts, local=_local)
+
+
+@bp.route("/ganduri", methods=["POST"])
+@login_required
+def create():
+    body = (request.form.get("body") or "").strip()
+    if not body:
+        flash("Gândul e gol — scrie ceva întâi.")
+        return redirect(url_for("thoughts.index"))
+    db.session.add(Thought(body=body))
+    db.session.commit()
+    return redirect(url_for("thoughts.index"))
+
+
+@bp.route("/ganduri/<int:thought_id>/delete", methods=["POST"])
+@login_required
+def delete(thought_id):
+    t = db.get_or_404(Thought, thought_id)
+    db.session.delete(t)
+    db.session.commit()
+    return redirect(url_for("thoughts.index"))

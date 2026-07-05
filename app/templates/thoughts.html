@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Gânduri — Carnet de munte{% endblock %}
+{% block content %}
+<div class="trail-head">
+  <div class="line1"><h1>Gânduri</h1></div>
+  <div class="meta">Despre munte și alte cele — nelegate de vreo tură anume.</div>
+</div>
+
+<form class="thought-form" method="post" action="{{ url_for('thoughts.create') }}">
+  <textarea name="body" placeholder="Ce-ți umblă prin minte?" required></textarea>
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">Scrie-l</button>
+  </div>
+</form>
+
+{% if thoughts %}
+<div class="section-title">{{ thoughts|length }} până acum</div>
+<div class="thought-list">
+  {% for t in thoughts %}
+  <div class="thought">
+    <div class="thought-meta">
+      <span>{{ local(t.created_at).strftime("%d %B %Y · %H:%M") }}</span>
+      <form method="post" action="{{ url_for('thoughts.delete', thought_id=t.id) }}"
+            onsubmit="return confirm('Ștergi gândul ăsta?');">
+        <button class="btn btn-danger" type="submit">×</button>
+      </form>
+    </div>
+    <div class="thought-body">{{ t.body }}</div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<p class="thought-empty">Nimic scris încă. Primul gând e cel mai greu.</p>
+{% endif %}
+{% endblock %}

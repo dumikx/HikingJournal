@@ -95,6 +95,16 @@ class Trail(db.Model):
         return " ".join(pts)
 
 
+class Thought(db.Model):
+    """Ganduri libere despre munte si alte cele, nelegate de o tura anume."""
+    id = db.Column(db.Integer, primary_key=True)
+    body = db.Column(db.Text, nullable=False)
+    created_at = db.Column(
+        db.DateTime, default=lambda: datetime.now(timezone.utc),
+        nullable=False, index=True,
+    )
+
+
 class Photo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     trail_id = db.Column(db.Integer, db.ForeignKey("trail.id"), nullable=False)
