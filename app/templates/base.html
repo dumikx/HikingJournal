@@ -26,7 +26,7 @@
   {% if current_user.is_authenticated %}
   <nav class="topnav">
     <a class="btn btn-primary" href="{{ url_for('trails.create') }}">+ Tură nouă</a>
-    <a class="btn btn-ghost" href="{{ url_for('thoughts.index') }}">Gânduri</a>
+    <a class="btn btn-ghost" href="{{ url_for('thoughts.index') }}">Note</a>
     <a class="btn btn-ghost" href="{{ url_for('auth.logout') }}">Ieșire</a>
   </nav>
   {% endif %}

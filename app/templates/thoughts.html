@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Gânduri — Carnet de munte{% endblock %}
+{% block title %}Note — Carnet de munte{% endblock %}
 {% block content %}
 <div class="trail-head">
-  <div class="line1"><h1>Gânduri</h1></div>
+  <div class="line1"><h1>Note</h1></div>
   <div class="meta">Despre munte și alte cele — nelegate de vreo tură anume.</div>
 </div>
 
 <form class="thought-form" method="post" action="{{ url_for('thoughts.create') }}">
   <textarea name="body" placeholder="Ce-ți umblă prin minte?" required></textarea>
   <div class="form-actions">
-    <button class="btn btn-primary" type="submit">Scrie-l</button>
+    <button class="btn btn-primary" type="submit">Scrie-o</button>
   </div>
 </form>
 
@@ -21,7 +21,7 @@
     <div class="thought-meta">
       <span>{{ local(t.created_at).strftime("%d %B %Y · %H:%M") }}</span>
       <form method="post" action="{{ url_for('thoughts.delete', thought_id=t.id) }}"
-            onsubmit="return confirm('Ștergi gândul ăsta?');">
+            onsubmit="return confirm('Ștergi nota asta?');">
         <button class="btn btn-danger" type="submit">×</button>
       </form>
     </div>
@@ -30,7 +30,7 @@
   {% endfor %}
 </div>
 {% else %}
-<p class="thought-empty">Nimic scris încă. Primul gând e cel mai greu.</p>
+<p class="thought-empty">Nimic scris încă. Prima notă e cea mai grea.</p>
 {% endif %}
 {% endblock %}
 
