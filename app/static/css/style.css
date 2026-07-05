@@ -208,24 +208,13 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
          border: 1.5px solid var(--line); border-left: 6px solid var(--ink);
          padding: 14px 18px; font-size: 15px; }
 
-/* lightbox minimal */
-#lightbox { position: fixed; inset: 0; background: rgba(20,28,24,.92);
-            display: none; align-items: center; justify-content: center; z-index: 2000;
-            overflow: hidden; touch-action: none; }
-#lightbox.open { display: flex; }
-#lightbox img { max-width: 92vw; max-height: 90vh; border: 2px solid var(--paper);
-                transform-origin: center; will-change: transform; }
-#lightbox-orig { position: absolute; right: 18px; bottom: 18px;
-                 background: var(--paper); }
-.lb-nav { position: absolute; top: 50%; transform: translateY(-50%);
-          background: rgba(247,248,243,.14); color: var(--paper);
-          border: none; font-size: 44px; line-height: 1;
-          padding: 12px 14px 18px; cursor: pointer; user-select: none; }
-.lb-nav:hover { background: rgba(247,248,243,.28); }
-#lb-prev { left: 10px; }
-#lb-next { right: 10px; }
-#lb-count { position: absolute; top: 14px; left: 18px; color: var(--paper);
-            font-family: var(--mono); font-size: 13px; }
+/* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.
+   Dublam clasa ca sa batem .pswp__button { width: 50px } din photoswipe.css,
+   care se incarca dupa fisierul asta. */
+.pswp__button.pswp__button--original { width: auto; padding: 0 12px; color: #fff;
+                                       font-family: var(--mono); font-size: 13px;
+                                       line-height: 60px; text-decoration: none; }
+.pswp__button.pswp__button--original:hover { text-decoration: underline; }
 
 /* ---------- upload direct in R2: progres per poza ---------- */
 .upload-list { display: none; margin-top: 14px; }

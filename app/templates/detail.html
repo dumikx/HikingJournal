@@ -76,16 +76,6 @@
 <div class="notes">{{ trail.notes }}</div>
 {% endif %}
 
-<div id="lightbox">
-  <img id="lightbox-img" alt="">
-  <button id="lb-prev" class="lb-nav" type="button" aria-label="Poza anterioară"
-          onclick="event.stopPropagation(); lbStep(-1)">&#8249;</button>
-  <button id="lb-next" class="lb-nav" type="button" aria-label="Poza următoare"
-          onclick="event.stopPropagation(); lbStep(1)">&#8250;</button>
-  <span id="lb-count"></span>
-  <a id="lightbox-orig" class="btn btn-ghost" href="#" target="_blank" rel="noopener"
-     onclick="event.stopPropagation()">Original</a>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -198,146 +188,11 @@ photos.forEach(p => {
   });
 })();
 
-/* --- lightbox cu navigare: sageti, taste, swipe, pinch-zoom --- */
-const lb = document.getElementById('lightbox');
-let lbIndex = -1;
-let lbResetZoom = () => {};   // reasignat de modulul de gesturi de mai jos
-
-function openLightbox(i) {
-  if (!photos.length) return;
-  lbIndex = (i + photos.length) % photos.length;
-  const p = photos[lbIndex];
-  lbResetZoom();
-  document.getElementById('lightbox-img').src = p.url;
-  document.getElementById('lightbox-orig').href = p.orig_url || p.url;
-  document.getElementById('lb-count').textContent = (lbIndex + 1) + ' / ' + photos.length;
-  const single = photos.length < 2;
-  document.getElementById('lb-prev').style.display = single ? 'none' : '';
-  document.getElementById('lb-next').style.display = single ? 'none' : '';
-  lb.classList.add('open');
-}
-function lbStep(d) { openLightbox(lbIndex + d); }
-
-document.addEventListener('keydown', ev => {
-  if (!lb.classList.contains('open')) return;
-  if (ev.key === 'ArrowLeft') lbStep(-1);
-  else if (ev.key === 'ArrowRight') lbStep(1);
-  else if (ev.key === 'Escape') lb.classList.remove('open');
-});
-
-// Inchidere doar la click pe fundal, nu pe poza (poza raspunde la gesturi).
-// Dupa un pinch/pan unele browsere sintetizeaza un click — il ignoram.
-let lbGestureEnd = 0;
-lb.addEventListener('click', ev => {
-  if (ev.target === lb && Date.now() - lbGestureEnd > 400) lb.classList.remove('open');
-});
-
-/* Gesturi touch pe lightbox. Browserul face pinch-zoom pe toata pagina, iar
-   overlay-ul fixed ramane ancorat (se vede doar o portiune), asa ca blocam
-   zoom-ul nativ (touch-action + preventDefault) si transformam noi poza.
-   Swipe-ul schimba poza doar cand nu e zoom si gestul a avut un singur deget
-   — altfel ridicarea degetelor dupa pinch declanseaza navigarea din greseala. */
-(function () {
-  const img = document.getElementById('lightbox-img');
-  let scale = 1, tx = 0, ty = 0;
-  let start = null;      // gest cu un deget: swipe (scale 1) sau pan (zoom)
-  let pinch = null;      // gest cu doua degete
-  let multi = false;     // gestul curent a avut vreodata 2+ degete
-  let moved = false;
-  let lastTap = 0;
-
-  function apply() {
-    img.style.transform = (scale === 1 && !tx && !ty) ? '' :
-      `translate(${tx}px, ${ty}px) scale(${scale})`;
-  }
-  lbResetZoom = () => { scale = 1; tx = 0; ty = 0; apply(); };
-
-  // translate e aplicat inaintea lui scale, deci centrul redat = centru + (tx,ty)
-  function baseCenter() {
-    const r = img.getBoundingClientRect();
-    return [r.left + r.width / 2 - tx, r.top + r.height / 2 - ty];
-  }
-
-  function clampPan() {
-    const limX = Math.max(0, (img.offsetWidth * scale - innerWidth) / 2);
-    const limY = Math.max(0, (img.offsetHeight * scale - innerHeight) / 2);
-    tx = Math.min(limX, Math.max(-limX, tx));
-    ty = Math.min(limY, Math.max(-limY, ty));
-  }
-
-  function dist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
-  function mid(t) { return [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2]; }
-
-  lb.addEventListener('touchstart', ev => {
-    const t = ev.touches;
-    if (t.length === 1) {
-      multi = false; moved = false; pinch = null;
-      start = { x: t[0].clientX, y: t[0].clientY, tx0: tx, ty0: ty, at: Date.now() };
-    } else if (t.length === 2) {
-      multi = true; start = null;
-      const [cx, cy] = baseCenter();
-      pinch = { d0: dist(t), s0: scale, tx0: tx, ty0: ty, m0: mid(t), cx, cy };
-    }
-  }, { passive: true });
-
-  lb.addEventListener('touchmove', ev => {
-    ev.preventDefault();   // fara scroll / pinch-zoom nativ pe pagina
-    const t = ev.touches;
-    if (pinch && t.length >= 2) {
-      scale = Math.min(5, Math.max(1, pinch.s0 * dist(t) / pinch.d0));
-      // punctul dintre degete ramane ancorat pe acelasi loc din poza
-      const m = mid(t);
-      const ux = (pinch.m0[0] - pinch.cx - pinch.tx0) / pinch.s0;
-      const uy = (pinch.m0[1] - pinch.cy - pinch.ty0) / pinch.s0;
-      tx = m[0] - pinch.cx - ux * scale;
-      ty = m[1] - pinch.cy - uy * scale;
-      clampPan(); apply();
-    } else if (start && t.length === 1) {
-      const dx = t[0].clientX - start.x, dy = t[0].clientY - start.y;
-      if (Math.hypot(dx, dy) > 8) moved = true;
-      if (scale > 1) {   // cu zoom, un deget = pan, nu swipe
-        tx = start.tx0 + dx; ty = start.ty0 + dy;
-        clampPan(); apply();
-      }
-    }
-  }, { passive: false });
-
-  lb.addEventListener('touchend', ev => {
-    if (ev.touches.length === 1) {
-      // s-a ridicat un deget din pinch: continuam cu pan din pozitia curenta
-      pinch = null;
-      start = { x: ev.touches[0].clientX, y: ev.touches[0].clientY,
-                tx0: tx, ty0: ty, at: 0 };
-      return;
-    }
-    if (ev.touches.length > 0) return;
-    if (multi || moved || scale > 1) lbGestureEnd = Date.now();
-    if (start && !multi && scale === 1) {
-      const dx = ev.changedTouches[0].clientX - start.x;
-      const dy = ev.changedTouches[0].clientY - start.y;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) lbStep(dx > 0 ? -1 : 1);
-    }
-    // dublu-tap pe poza: zoom 2.5x in punctul atins / inapoi la normal
-    if (start && !multi && !moved && ev.target === img) {
-      const now = Date.now();
-      if (now - lastTap < 300) {
-        lastTap = 0;
-        if (scale > 1) { lbResetZoom(); }
-        else {
-          const [cx, cy] = baseCenter();
-          scale = 2.5;
-          tx = (cx - ev.changedTouches[0].clientX) * (scale - 1);
-          ty = (cy - ev.changedTouches[0].clientY) * (scale - 1);
-          clampPan(); apply();
-        }
-        lbGestureEnd = now;
-      } else lastTap = now;
-    }
-    start = null; pinch = null;
-  });
-
-  lb.addEventListener('touchcancel', () => { start = null; pinch = null; });
-})();
+/* --- lightbox: PhotoSwipe (pinch, pan, dublu-tap, swipe — testat pe iOS) ---
+   Implementarea proprie cu touch events mergea in Chrome, dar Safari pe
+   iPhone (mai ales din homescreen/standalone) livreaza gesturile diferit.
+   openLightbox e definit de modulul PhotoSwipe de la finalul paginii. */
+let openLightbox = () => {};
 
 /* --- selectie multipla si stergere in masa --- */
 (function () {
@@ -455,5 +310,60 @@ lb.addEventListener('click', ev => {
     location.reload();
   });
 })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css">
+<script type="module">
+import PhotoSwipeLightbox from 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js';
+
+const lightbox = new PhotoSwipeLightbox({
+  dataSource: photos.map(p => ({ src: p.url, origUrl: p.orig_url || p.url })),
+  pswpModule: () => import('https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.esm.min.js'),
+  wheelToZoom: true,
+  loop: photos.length > 1,
+});
+
+// PhotoSwipe cere dimensiunile pozei; nu le stocam, dar miniatura din galerie
+// e acelasi fisier, deci le citim de acolo cand e deja incarcata.
+lightbox.addFilter('itemData', (itemData, index) => {
+  const thumb = document.querySelector(`#gallery figure[data-index="${index}"] img`);
+  if (thumb) {
+    itemData.element = thumb;                        // animatia de deschidere
+    itemData.msrc = thumb.currentSrc || thumb.src;   // placeholder instant
+    if (thumb.naturalWidth) {
+      itemData.width = thumb.naturalWidth;
+      itemData.height = thumb.naturalHeight;
+    }
+  }
+  if (!itemData.width) { itemData.width = innerWidth; itemData.height = innerHeight; }
+  return itemData;
+});
+
+// corectie cand miniatura nu era inca incarcata (loading=lazy)
+lightbox.on('loadComplete', ({ slide, content }) => {
+  const el = content.element;
+  if (el && el.naturalWidth && slide.data.width !== el.naturalWidth) {
+    slide.data.width = el.naturalWidth;
+    slide.data.height = el.naturalHeight;
+    slide.pswp.refreshSlideContent(slide.index);
+  }
+});
+
+lightbox.on('uiRegister', () => {
+  lightbox.pswp.ui.registerElement({
+    name: 'original',
+    order: 8,
+    isButton: true,
+    tagName: 'a',
+    html: 'Original',
+    onInit: (el, pswp) => {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener');
+      pswp.on('change', () => { el.href = pswp.currSlide.data.origUrl; });
+    },
+  });
+});
+
+lightbox.init();
+openLightbox = i => lightbox.loadAndOpen(i);
 </script>
 {% endblock %}
