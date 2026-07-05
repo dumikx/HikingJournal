@@ -76,16 +76,6 @@
 <div class="notes">{{ trail.notes }}</div>
 {% endif %}
 
-<div id="lightbox" onclick="this.classList.remove('open')">
-  <img id="lightbox-img" alt="">
-  <button id="lb-prev" class="lb-nav" type="button" aria-label="Poza anterioară"
-          onclick="event.stopPropagation(); lbStep(-1)">&#8249;</button>
-  <button id="lb-next" class="lb-nav" type="button" aria-label="Poza următoare"
-          onclick="event.stopPropagation(); lbStep(1)">&#8250;</button>
-  <span id="lb-count"></span>
-  <a id="lightbox-orig" class="btn btn-ghost" href="#" target="_blank" rel="noopener"
-     onclick="event.stopPropagation()">Original</a>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -198,39 +188,11 @@ photos.forEach(p => {
   });
 })();
 
-/* --- lightbox cu navigare: sageti, taste, swipe --- */
-const lb = document.getElementById('lightbox');
-let lbIndex = -1;
-
-function openLightbox(i) {
-  if (!photos.length) return;
-  lbIndex = (i + photos.length) % photos.length;
-  const p = photos[lbIndex];
-  document.getElementById('lightbox-img').src = p.url;
-  document.getElementById('lightbox-orig').href = p.orig_url || p.url;
-  document.getElementById('lb-count').textContent = (lbIndex + 1) + ' / ' + photos.length;
-  const single = photos.length < 2;
-  document.getElementById('lb-prev').style.display = single ? 'none' : '';
-  document.getElementById('lb-next').style.display = single ? 'none' : '';
-  lb.classList.add('open');
-}
-function lbStep(d) { openLightbox(lbIndex + d); }
-
-document.addEventListener('keydown', ev => {
-  if (!lb.classList.contains('open')) return;
-  if (ev.key === 'ArrowLeft') lbStep(-1);
-  else if (ev.key === 'ArrowRight') lbStep(1);
-  else if (ev.key === 'Escape') lb.classList.remove('open');
-});
-
-let lbTouchX = null;
-lb.addEventListener('touchstart', ev => { lbTouchX = ev.touches[0].clientX; }, { passive: true });
-lb.addEventListener('touchend', ev => {
-  if (lbTouchX === null) return;
-  const dx = ev.changedTouches[0].clientX - lbTouchX;
-  lbTouchX = null;
-  if (Math.abs(dx) > 40) lbStep(dx > 0 ? -1 : 1);
-});
+/* --- lightbox: PhotoSwipe (pinch, pan, dublu-tap, swipe — testat pe iOS) ---
+   Implementarea proprie cu touch events mergea in Chrome, dar Safari pe
+   iPhone (mai ales din homescreen/standalone) livreaza gesturile diferit.
+   openLightbox e definit de modulul PhotoSwipe de la finalul paginii. */
+let openLightbox = () => {};
 
 /* --- selectie multipla si stergere in masa --- */
 (function () {
@@ -348,5 +310,60 @@ lb.addEventListener('touchend', ev => {
     location.reload();
   });
 })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css">
+<script type="module">
+import PhotoSwipeLightbox from 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js';
+
+const lightbox = new PhotoSwipeLightbox({
+  dataSource: photos.map(p => ({ src: p.url, origUrl: p.orig_url || p.url })),
+  pswpModule: () => import('https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.esm.min.js'),
+  wheelToZoom: true,
+  loop: photos.length > 1,
+});
+
+// PhotoSwipe cere dimensiunile pozei; nu le stocam, dar miniatura din galerie
+// e acelasi fisier, deci le citim de acolo cand e deja incarcata.
+lightbox.addFilter('itemData', (itemData, index) => {
+  const thumb = document.querySelector(`#gallery figure[data-index="${index}"] img`);
+  if (thumb) {
+    itemData.element = thumb;                        // animatia de deschidere
+    itemData.msrc = thumb.currentSrc || thumb.src;   // placeholder instant
+    if (thumb.naturalWidth) {
+      itemData.width = thumb.naturalWidth;
+      itemData.height = thumb.naturalHeight;
+    }
+  }
+  if (!itemData.width) { itemData.width = innerWidth; itemData.height = innerHeight; }
+  return itemData;
+});
+
+// corectie cand miniatura nu era inca incarcata (loading=lazy)
+lightbox.on('loadComplete', ({ slide, content }) => {
+  const el = content.element;
+  if (el && el.naturalWidth && slide.data.width !== el.naturalWidth) {
+    slide.data.width = el.naturalWidth;
+    slide.data.height = el.naturalHeight;
+    slide.pswp.refreshSlideContent(slide.index);
+  }
+});
+
+lightbox.on('uiRegister', () => {
+  lightbox.pswp.ui.registerElement({
+    name: 'original',
+    order: 8,
+    isButton: true,
+    tagName: 'a',
+    html: 'Original',
+    onInit: (el, pswp) => {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener');
+      pswp.on('change', () => { el.href = pswp.currSlide.data.origUrl; });
+    },
+  });
+});
+
+lightbox.init();
+openLightbox = i => lightbox.loadAndOpen(i);
 </script>
 {% endblock %}

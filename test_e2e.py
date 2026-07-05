@@ -267,9 +267,10 @@ with app.app_context():
     assert p_tin.taken_at.hour == 11 and p_tin.taken_at.minute == 30
 print("register (GPS pastrat, potrivire timestamp pe GPX recitit, chei validate): OK")
 
-# 5. pagina detaliu: galerie pe display, link Original in lightbox
+# 5. pagina detaliu: galerie pe display, lightbox PhotoSwipe cu link Original
 html = c.get(f"/trail/{t2_id}").get_data(as_text=True)
-assert "Poze (3)" in html and "orig_url" in html and "lightbox-orig" in html
+assert "Poze (3)" in html and "orig_url" in html and "photoswipe" in html
+assert "name: 'original'" in html, "lipseste butonul Original din lightbox"
 assert "add-photos-btn" in html, "lipseste butonul de adaugare poze din detaliu"
 assert "select-btn" in html and "sel-delete" in html, "lipseste selectia multipla"
 print("detaliu cu varianta display + link Original + buton adaugare: OK")
