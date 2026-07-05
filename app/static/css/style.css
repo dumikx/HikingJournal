@@ -210,9 +210,11 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 
 /* lightbox minimal */
 #lightbox { position: fixed; inset: 0; background: rgba(20,28,24,.92);
-            display: none; align-items: center; justify-content: center; z-index: 2000; }
+            display: none; align-items: center; justify-content: center; z-index: 2000;
+            overflow: hidden; touch-action: none; }
 #lightbox.open { display: flex; }
-#lightbox img { max-width: 92vw; max-height: 90vh; border: 2px solid var(--paper); }
+#lightbox img { max-width: 92vw; max-height: 90vh; border: 2px solid var(--paper);
+                transform-origin: center; will-change: transform; }
 #lightbox-orig { position: absolute; right: 18px; bottom: 18px;
                  background: var(--paper); }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%);
