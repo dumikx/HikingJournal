@@ -107,7 +107,7 @@ if (track.length > 1) {
   map.setView([45.75, 24.75], 7);
 }
 
-photos.forEach(p => {
+photos.forEach((p, i) => {
   if (p.lat == null) return;
   const m = L.circleMarker([p.lat, p.lng], {
     radius: 5, color: '#22332c', weight: 1, fillColor: '#e0a800', fillOpacity: .95
@@ -115,8 +115,10 @@ photos.forEach(p => {
   // Latime fixa pe container: Leaflet masoara popup-ul la deschidere, cand
   // poza inca se incarca si are latime 0 — rama ar iesi stramba, iar
   // popup.update() nu ajuta (reconstruieste continutul si masoara tot 0).
+  // Click pe poza -> aceeasi galerie mare ca in lista de poze.
   m.bindPopup(`<div style="width:220px">` +
-              `<img src="${p.url}" style="max-width:100%;max-height:280px;display:block;margin:0 auto">` +
+              `<img src="${p.url}" onclick="openLightbox(${i})" ` +
+              `style="max-width:100%;max-height:280px;display:block;margin:0 auto;cursor:zoom-in">` +
               (p.taken_at ? `<small>${p.taken_at}</small>` : '') + `</div>`);
 });
 
