@@ -219,6 +219,12 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
                 margin-bottom: 6px; }
 .thought-meta .btn-danger { font-size: 11px; padding: 2px 7px; }
 .thought-body { white-space: pre-wrap; font-size: 15px; }
+.thought-body.clamped { display: -webkit-box; -webkit-line-clamp: 4;
+                        -webkit-box-orient: vertical; overflow: hidden;
+                        cursor: pointer; }
+.thought-more { border: none; background: none; padding: 0; margin-top: 6px;
+                font-family: var(--mono); font-size: 12px; color: var(--blaze);
+                cursor: pointer; text-decoration: underline; }
 .thought-empty { font-family: var(--mono); font-size: 14px; color: #5a675f; }
 
 /* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.

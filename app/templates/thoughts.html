@@ -33,3 +33,30 @@
 <p class="thought-empty">Nimic scris încă. Primul gând e cel mai greu.</p>
 {% endif %}
 {% endblock %}
+
+{% block scripts %}
+<script>
+// Gandurile lungi se afiseaza scurtate la cateva randuri; click pe text
+// sau pe "mai mult" le desface pe loc. Cele scurte raman ca atare.
+// Masuram abia dupa doua cadre de randare: in timpul parsarii line-clamp-ul
+// nu e inca aplicat in layout si toate gandurile ar parea "scurte".
+function clampThoughts() {
+  document.querySelectorAll('.thought-body').forEach(b => {
+    b.classList.add('clamped');
+    if (b.scrollHeight <= b.clientHeight + 2) { b.classList.remove('clamped'); return; }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'thought-more';
+    btn.textContent = 'mai mult';
+    btn.addEventListener('click', () => {
+      const clamped = b.classList.toggle('clamped');
+      btn.textContent = clamped ? 'mai mult' : 'mai puțin';
+    });
+    b.after(btn);
+    b.addEventListener('click', () => { if (b.classList.contains('clamped')) btn.click(); });
+  });
+  document.documentElement.dataset.thoughtsClamped = '1';
+}
+requestAnimationFrame(() => requestAnimationFrame(clampThoughts));
+</script>
+{% endblock %}
