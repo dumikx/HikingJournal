@@ -227,6 +227,9 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
                 cursor: pointer; text-decoration: underline; }
 .thought-empty { font-family: var(--mono); font-size: 14px; color: #5a675f; }
 
+.auth-alt { margin-top: 18px; font-family: var(--mono); font-size: 13px; }
+.auth-alt a { color: var(--blaze); }
+
 /* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.
    Dublam clasa ca sa batem .pswp__button { width: 50px } din photoswipe.css,
    care se incarca dupa fisierul asta. */

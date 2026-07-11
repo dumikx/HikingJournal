@@ -1,7 +1,8 @@
 from datetime import timedelta
 
-from flask import current_app, flash, redirect, render_template, request, url_for
-from flask_login import login_required
+from flask import (abort, current_app, flash, redirect, render_template,
+                   request, url_for)
+from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..models import Thought
@@ -16,7 +17,8 @@ def _local(dt):
 @bp.route("/note")
 @login_required
 def index():
-    thoughts = Thought.query.order_by(Thought.created_at.desc()).all()
+    thoughts = (Thought.query.filter_by(user_id=current_user.id)
+                .order_by(Thought.created_at.desc()).all())
     return render_template("thoughts.html", thoughts=thoughts, local=_local)
 
 
@@ -34,7 +36,7 @@ def create():
     if not body:
         flash("Nota e goală — scrie ceva întâi.")
         return redirect(url_for("thoughts.index"))
-    db.session.add(Thought(body=body))
+    db.session.add(Thought(user_id=current_user.id, body=body))
     db.session.commit()
     return redirect(url_for("thoughts.index"))
 
@@ -43,6 +45,8 @@ def create():
 @login_required
 def delete(thought_id):
     t = db.get_or_404(Thought, thought_id)
+    if t.user_id != current_user.id:
+        abort(404)
     db.session.delete(t)
     db.session.commit()
     return redirect(url_for("thoughts.index"))

@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 from flask import (abort, current_app, flash, jsonify, redirect,
                    render_template, request, send_file, url_for)
-from flask_login import login_required
+from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..gpx_utils import match_photo_to_track, parse_gpx
@@ -32,6 +32,23 @@ MARCAJE = [
 
 def _storage():
     return current_app.extensions["storage"]
+
+
+def _own_trail(trail_id):
+    """Tura ceruta, doar daca e a userului logat — altfel 404."""
+    trail = db.session.get(Trail, trail_id)
+    if trail is None or trail.user_id != current_user.id:
+        abort(404)
+    return trail
+
+
+def _owns_key(key):
+    """True daca cheia de storage (trails/<id>/...) tine de o tura a userului."""
+    m = re.match(r"^trails/(\d+)/", key)
+    if not m:
+        return False
+    trail = db.session.get(Trail, int(m.group(1)))
+    return trail is not None and trail.user_id == current_user.id
 
 
 def _gpx_points(trail):
@@ -126,7 +143,7 @@ def _attach_photos(trail, files, gpx_points):
 @bp.route("/")
 @login_required
 def index():
-    q = Trail.query.order_by(Trail.date.desc())
+    q = Trail.query.filter_by(user_id=current_user.id).order_by(Trail.date.desc())
     year = request.args.get("year", type=int)
     massif = request.args.get("massif", "").strip()
     if year:
@@ -135,7 +152,8 @@ def index():
         q = q.filter(Trail.massif == massif)
     trails = q.all()
 
-    all_trails = Trail.query.with_entities(Trail.date, Trail.massif).all()
+    all_trails = (Trail.query.filter_by(user_id=current_user.id)
+                  .with_entities(Trail.date, Trail.massif).all())
     years = sorted({t.date.year for t in all_trails}, reverse=True)
     massifs = sorted({t.massif for t in all_trails if t.massif})
 
@@ -164,7 +182,7 @@ def index():
 @bp.route("/trail/<int:trail_id>")
 @login_required
 def detail(trail_id):
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     st = _storage()
     photos = [
         {
@@ -204,6 +222,7 @@ def create():
             return render_template("new.html", marcaje=MARCAJE, today=date.today().isoformat())
 
         trail = Trail(
+            user_id=current_user.id,
             title=request.form.get("title", "").strip() or gpx_file.filename,
             date=date.fromisoformat(request.form.get("date") or date.today().isoformat()),
             massif=request.form.get("massif", "").strip() or None,
@@ -239,7 +258,7 @@ def create():
 @bp.route("/trail/<int:trail_id>/edit", methods=["GET", "POST"])
 @login_required
 def edit(trail_id):
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     if request.method == "POST":
         trail.title = request.form.get("title", "").strip() or trail.title
         trail.date = date.fromisoformat(request.form.get("date") or trail.date.isoformat())
@@ -274,7 +293,7 @@ def edit(trail_id):
 def presign_photos(trail_id):
     """Intoarce URL-uri presemnate de PUT: browserul urca direct in R2,
     serverul nu mai atinge bytes de poze."""
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     data = request.get_json(silent=True) or {}
     files = data.get("files")
     if not isinstance(files, list) or not 0 < len(files) <= 50:
@@ -310,7 +329,7 @@ def register_photos(trail_id):
     Plasarea pe traseu ramane pe server: GPS-ul din EXIF are prioritate,
     altfel potrivim timestamp-ul pe punctele GPX recitite din storage.
     """
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     data = request.get_json(silent=True) or {}
     photos = data.get("photos")
     if not isinstance(photos, list) or not 0 < len(photos) <= 50:
@@ -365,7 +384,7 @@ def register_photos(trail_id):
 @bp.route("/trail/<int:trail_id>/delete", methods=["POST"])
 @login_required
 def delete(trail_id):
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     st = _storage()
     for p in trail.photos:
         for k in filter(None, (p.key, p.original_key)):
@@ -391,7 +410,7 @@ def delete_photos_bulk(trail_id):
 
     Sterge doar poze care apartin turei — id-urile straine sunt ignorate.
     """
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     data = request.get_json(silent=True) or {}
     ids = data.get("photo_ids")
     if not isinstance(ids, list) or not 0 < len(ids) <= 500:
@@ -418,6 +437,8 @@ def delete_photos_bulk(trail_id):
 @login_required
 def delete_photo(photo_id):
     p = db.session.get(Photo, photo_id) or abort(404)
+    if p.trail.user_id != current_user.id:
+        abort(404)
     trail_id = p.trail_id
     for k in filter(None, (p.key, p.original_key)):
         try:
@@ -432,7 +453,7 @@ def delete_photo(photo_id):
 @bp.route("/trail/<int:trail_id>/gpx")
 @login_required
 def download_gpx(trail_id):
-    trail = db.session.get(Trail, trail_id) or abort(404)
+    trail = _own_trail(trail_id)
     if not trail.gpx_key:
         abort(404)
     st = _storage()
@@ -447,7 +468,7 @@ def download_gpx(trail_id):
 def local_media(key):
     """Serveste fisiere doar cand storage-ul e local (development)."""
     st = _storage()
-    if not isinstance(st, LocalStorage):
+    if not isinstance(st, LocalStorage) or not _owns_key(key):
         abort(404)
     return send_file(st.path_for(key))
 
@@ -464,7 +485,8 @@ def local_media_put(key):
     poata scrie in afara directorului de upload.
     """
     st = _storage()
-    if not isinstance(st, LocalStorage) or not _LOCAL_PUT_KEY.match(key):
+    if not isinstance(st, LocalStorage) or not _LOCAL_PUT_KEY.match(key) \
+            or not _owns_key(key):
         abort(404)
     st.put(key, request.get_data(), request.content_type or "application/octet-stream")
     return "", 204

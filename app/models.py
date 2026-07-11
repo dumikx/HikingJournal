@@ -26,6 +26,7 @@ def load_user(user_id):
 
 class Trail(db.Model):
     id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     title = db.Column(db.String(200), nullable=False)
     date = db.Column(db.Date, nullable=False, index=True)
     massif = db.Column(db.String(100))          # ex: Retezat
@@ -96,8 +97,9 @@ class Trail(db.Model):
 
 
 class Thought(db.Model):
-    """Ganduri libere despre munte si alte cele, nelegate de o tura anume."""
+    """Note libere despre munte si alte cele, nelegate de o tura anume."""
     id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
     body = db.Column(db.Text, nullable=False)
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc),

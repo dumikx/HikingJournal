@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Cont nou — Carnet de munte{% endblock %}
+{% block content %}
+<div class="login-box">
+  <h1>Cont nou</h1>
+  <form method="post">
+    <label for="username">User</label>
+    <input type="text" id="username" name="username" autofocus autocomplete="username"
+           value="{{ request.form.get('username', '') }}">
+    <label for="password">Parolă <small>(minim 8 caractere)</small></label>
+    <input type="password" id="password" name="password" autocomplete="new-password">
+    <label for="confirm">Parola încă o dată</label>
+    <input type="password" id="confirm" name="confirm" autocomplete="new-password">
+    <div class="form-actions">
+      <button class="btn btn-primary" type="submit">Creează contul</button>
+    </div>
+  </form>
+  <p class="auth-alt">Ai deja cont? <a href="{{ url_for('auth.login') }}">Intră aici</a>.</p>
+</div>
+{% endblock %}

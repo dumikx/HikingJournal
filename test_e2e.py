@@ -339,4 +339,48 @@ with app.app_context():
     assert Thought.query.count() == 0
 print("note (scriere + gol respins + stergere + redirect): OK")
 
+# --- conturi multiple: inregistrare + izolarea datelor intre useri ---
+c.post("/note", data={"body": "Nota lui dumi"})
+r = c.post("/trail/new", data={
+    "title": "Tura privată", "date": "2026-06-28",
+    "gpx": (io.BytesIO(make_gpx()), "tura.gpx"),
+}, content_type="multipart/form-data", follow_redirects=True)
+assert "Tura privată" in r.get_data(as_text=True)
+with app.app_context():
+    from app.models import Trail
+    private_id = Trail.query.filter_by(title="Tura privată").first().id
+
+c2 = app.test_client()
+r = c2.post("/auth/register", data={"username": "ab", "password": "parola123",
+                                    "confirm": "parola123"}, follow_redirects=True)
+assert "3–32 de caractere" in r.get_data(as_text=True), "user prea scurt acceptat"
+r = c2.post("/auth/register", data={"username": "vecinul", "password": "scurt",
+                                    "confirm": "scurt"}, follow_redirects=True)
+assert "cel puțin 8" in r.get_data(as_text=True), "parola scurta acceptata"
+r = c2.post("/auth/register", data={"username": "vecinul", "password": "parola123",
+                                    "confirm": "alta_parola"}, follow_redirects=True)
+assert "nu se potrivesc" in r.get_data(as_text=True), "parole diferite acceptate"
+r = c2.post("/auth/register", data={"username": "DUMI", "password": "parola123",
+                                    "confirm": "parola123"}, follow_redirects=True)
+assert "există deja" in r.get_data(as_text=True), "duplicat (case-insensitive) acceptat"
+r = c2.post("/auth/register", data={"username": "vecinul", "password": "parola123",
+                                    "confirm": "parola123"}, follow_redirects=True)
+html = r.get_data(as_text=True)
+assert "Bun venit" in html and "Nicio tură încă" in html, "inregistrarea a esuat"
+
+# vecinul nu vede nimic din datele lui dumi
+r = c2.get("/note")
+html = r.get_data(as_text=True)
+assert "Nota lui dumi" not in html and "Nimic scris încă" in html
+assert c2.get(f"/trail/{private_id}").status_code == 404, "tura straina vizibila"
+assert c2.post(f"/trail/{private_id}/delete").status_code == 404, "tura straina stearsa"
+r = c2.get("/")
+assert "Tura privată" not in r.get_data(as_text=True)
+
+# si invers: dumi nu vede nota vecinului
+c2.post("/note", data={"body": "Nota vecinului"})
+html = c.get("/note").get_data(as_text=True)
+assert "Nota vecinului" not in html and "Nota lui dumi" in html
+print("conturi multiple (inregistrare + validari + izolare date): OK")
+
 print("\nTOATE TESTELE AU TRECUT")
