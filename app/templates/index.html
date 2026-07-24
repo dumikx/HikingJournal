@@ -69,7 +69,7 @@ if (trails.length) {
   // la zoom (sau click pe bulina) se despart. maxClusterRadius = cat de aproape
   // trebuie sa fie doua puncte, in pixeli, ca sa fie grupate.
   const clusters = L.markerClusterGroup({
-    maxClusterRadius: 42,
+    maxClusterRadius: 20,   // punctul are ~16px: grupeaza doar cand aproape se suprapun
     showCoverageOnHover: false,
     spiderfyOnMaxZoomClick: true,   // ture din exact acelasi punct: se desfac in evantai
     iconCreateFunction: cl => {
