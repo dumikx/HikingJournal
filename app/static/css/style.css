@@ -93,6 +93,19 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 #map, #trail-map { height: 55vh; min-height: 340px; border: 2px solid var(--ink); }
 .leaflet-container { font-family: var(--sans); }
 
+/* punctul unei ture (transformul e pe <i>, nu pe iconita — Leaflet
+   pozitioneaza iconita cu transform si l-am suprascrie) */
+.trail-pin i { display: block; width: 100%; height: 100%; border-radius: 50%;
+               background: #c1301f; border: 1.5px solid #22332c; box-sizing: border-box;
+               transition: transform .12s; }
+.trail-pin:hover i { transform: scale(1.4); }
+/* bulina cu numarul de ture care pornesc din aceeasi zona */
+.trail-cluster span { display: flex; align-items: center; justify-content: center;
+                      width: 100%; height: 100%; border-radius: 50%;
+                      background: #c1301f; border: 2px solid #22332c; color: var(--paper);
+                      font-family: var(--mono); font-size: 14px;
+                      box-shadow: 0 0 0 4px rgba(193, 48, 31, .25); box-sizing: border-box; }
+
 .filters { display: flex; gap: 10px; margin: 14px 0 20px; flex-wrap: wrap; }
 .filters select { width: auto; min-width: 140px; }
 

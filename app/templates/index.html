@@ -53,6 +53,8 @@
 {% endblock %}
 
 {% block scripts %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 const trails = {{ map_data|safe }};
 const map = L.map('map', { scrollWheelZoom: true });
@@ -62,23 +64,44 @@ L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
 }).addTo(map);
 
 if (trails.length) {
-  const group = L.featureGroup();
+  const tracks = L.layerGroup();
+  // Turele care pornesc din acelasi loc se aduna intr-o bulina cu numarul lor;
+  // la zoom (sau click pe bulina) se despart. maxClusterRadius = cat de aproape
+  // trebuie sa fie doua puncte, in pixeli, ca sa fie grupate.
+  const clusters = L.markerClusterGroup({
+    maxClusterRadius: 42,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoomClick: true,   // ture din exact acelasi punct: se desfac in evantai
+    iconCreateFunction: cl => {
+      const n = cl.getChildCount();
+      const size = n < 5 ? 34 : n < 10 ? 40 : 46;
+      return L.divIcon({
+        className: 'trail-cluster', html: `<span>${n}</span>`,
+        iconSize: [size, size],
+      });
+    },
+  });
+
+  const bounds = L.latLngBounds();
   trails.forEach(t => {
     if (t.track && t.track.length > 1) {
-      L.polyline(t.track, { color: '#22332c', weight: 2.5, opacity: .75 }).addTo(group);
+      L.polyline(t.track, { color: '#22332c', weight: 2.5, opacity: .75 }).addTo(tracks);
+      t.track.forEach(p => bounds.extend(p));
     }
-    const m = L.circleMarker([t.lat, t.lng], {
-      radius: 7, color: '#22332c', weight: 1.5, fillColor: '#c1301f', fillOpacity: .95
-    }).addTo(group);
+    const m = L.marker([t.lat, t.lng], {
+      icon: L.divIcon({ className: 'trail-pin', html: '<i></i>', iconSize: [16, 16] }),
+    });
     m.bindPopup(
       `<b>${t.title}</b><br>${t.date} · ${t.distance_km ?? '?'} km · ↑${t.ascent_m ?? '?'} m` +
       `<br><a href="${t.url}">Deschide tura →</a>`
     );
-    m.on('mouseover', () => m.setStyle({ radius: 10 }));
-    m.on('mouseout',  () => m.setStyle({ radius: 7 }));
+    clusters.addLayer(m);
+    bounds.extend([t.lat, t.lng]);
   });
-  group.addTo(map);
-  map.fitBounds(group.getBounds().pad(0.15));
+
+  tracks.addTo(map);
+  clusters.addTo(map);
+  map.fitBounds(bounds.pad(0.15), { maxZoom: 15 });
 } else {
   map.setView([45.75, 24.75], 7); // Carpații, implicit
 }
