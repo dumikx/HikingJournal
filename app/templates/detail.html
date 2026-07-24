@@ -31,6 +31,9 @@
   {% if trail.moving_min %}
   <div class="stat"><div class="k">În mișcare</div><div class="v">{{ trail.moving_min // 60 }}h{{ '%02d' % (trail.moving_min % 60) }}</div></div>
   {% endif %}
+  {% if trail.cost_total_bani %}
+  <div class="stat"><div class="k">Cost</div><div class="v">{{ trail.cost_total_bani | lei }}</div></div>
+  {% endif %}
 </div>
 
 <div id="trail-map"></div>
@@ -75,6 +78,27 @@
 <div class="section-title">Notițe</div>
 <div class="notes">{{ trail.notes }}</div>
 {% endif %}
+
+<div class="section-title" id="costuri">Costuri{% if trail.costs %} · {{ trail.cost_total_bani | lei }}{% endif %}</div>
+<div class="costs">
+  {% for c in trail.costs %}
+  <div class="cost-row">
+    <span class="cost-label">{{ c.label }}</span>
+    <span class="cost-amt">{{ c.amount_bani | lei }}</span>
+    <form method="post" action="{{ url_for('trails.delete_cost', cost_id=c.id) }}">
+      <button class="cl-x" type="submit" aria-label="Șterge">×</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% if trail.costs %}
+  <div class="cost-total"><span>Total</span><span>{{ trail.cost_total_bani | lei }}</span></div>
+  {% endif %}
+  <form class="cost-add" method="post" action="{{ url_for('trails.add_cost', trail_id=trail.id) }}">
+    <input type="text" name="label" placeholder="ex. Transport" maxlength="120" required>
+    <input type="text" inputmode="decimal" name="amount" placeholder="lei" required>
+    <button class="btn btn-ghost btn-small" type="submit">Adaugă</button>
+  </form>
+</div>
 
 {% endblock %}
 

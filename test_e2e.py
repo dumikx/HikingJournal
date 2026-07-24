@@ -418,4 +418,35 @@ assert c2.post(f"/liste/items/{it_id}/toggle").status_code == 404
 assert c2.post(f"/liste/{list_id}/delete").status_code == 404
 print("checklist (creare + item + bifare persistenta + reset + izolare): OK")
 
+# --- costuri per tura: adaugare, total, suma invalida respinsa, stergere, izolare ---
+c.post(f"/trail/{private_id}/costs", data={"label": "Transport", "amount": "80"})
+r = c.post(f"/trail/{private_id}/costs", data={"label": "Cazare", "amount": "120,50"},
+           follow_redirects=True)
+html = r.get_data(as_text=True)
+assert "Transport" in html and "80 lei" in html
+assert "120,50 lei" in html
+assert "200,50 lei" in html, "totalul costurilor nu apare"   # 80 + 120,50
+# suma invalida -> respinsa cu mesaj, fara sa adauge
+r = c.post(f"/trail/{private_id}/costs", data={"label": "X", "amount": "abc"},
+           follow_redirects=True)
+assert "sumă validă" in r.get_data(as_text=True)
+with app.app_context():
+    from app.models import Cost
+    costs = Cost.query.filter_by(trail_id=private_id).all()
+    assert len(costs) == 2, f"asteptam 2 costuri, avem {len(costs)}"
+    cost_id = costs[0].id
+# stergere
+c.post(f"/trail/costs/{cost_id}/delete", follow_redirects=True)
+with app.app_context():
+    from app.models import Cost
+    assert Cost.query.filter_by(trail_id=private_id).count() == 1
+
+# vecinul nu poate adauga/sterge costuri pe tura lui dumi
+assert c2.post(f"/trail/{private_id}/costs", data={"label": "h", "amount": "1"}).status_code == 404
+with app.app_context():
+    from app.models import Cost
+    other_cost = Cost.query.filter_by(trail_id=private_id).first().id
+assert c2.post(f"/trail/costs/{other_cost}/delete").status_code == 404
+print("costuri per tura (adaugare + total + validare + stergere + izolare): OK")
+
 print("\nTOATE TESTELE AU TRECUT")

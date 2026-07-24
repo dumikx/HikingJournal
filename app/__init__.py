@@ -14,8 +14,10 @@ def create_app(config_class=Config):
     login_manager.init_app(app)
 
     from . import models  # noqa: F401
+    from .money import format_lei
     from .storage import build_storage
 
+    app.add_template_filter(format_lei, "lei")
     app.extensions["storage"] = build_storage(app)
 
     from .auth import bp as auth_bp

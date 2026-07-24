@@ -9,7 +9,8 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..gpx_utils import match_photo_to_track, parse_gpx
-from ..models import Photo, Trail
+from ..models import Cost, Photo, Trail
+from ..money import parse_lei
 from ..storage import LocalStorage, new_key
 from . import bp
 
@@ -286,6 +287,34 @@ def edit(trail_id):
         return redirect(url_for("trails.detail", trail_id=trail.id))
 
     return render_template("edit.html", trail=trail, marcaje=MARCAJE)
+
+
+@bp.route("/trail/<int:trail_id>/costs", methods=["POST"])
+@login_required
+def add_cost(trail_id):
+    trail = _own_trail(trail_id)
+    label = (request.form.get("label") or "").strip()
+    bani = parse_lei(request.form.get("amount"))
+    if not label or bani is None:
+        flash("Scrie o denumire și o sumă validă.")
+    else:
+        last = max((c.position for c in trail.costs), default=0)
+        db.session.add(Cost(trail_id=trail.id, label=label[:120],
+                            amount_bani=bani, position=last + 1))
+        db.session.commit()
+    return redirect(url_for("trails.detail", trail_id=trail.id) + "#costuri")
+
+
+@bp.route("/trail/costs/<int:cost_id>/delete", methods=["POST"])
+@login_required
+def delete_cost(cost_id):
+    cost = db.session.get(Cost, cost_id) or abort(404)
+    if cost.trail.user_id != current_user.id:
+        abort(404)
+    trail_id = cost.trail_id
+    db.session.delete(cost)
+    db.session.commit()
+    return redirect(url_for("trails.detail", trail_id=trail_id) + "#costuri")
 
 
 @bp.route("/trail/<int:trail_id>/photos/presign", methods=["POST"])

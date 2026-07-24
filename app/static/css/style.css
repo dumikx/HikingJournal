@@ -286,6 +286,18 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 .cl-additem input { width: 100%; font-size: 14px; padding: 7px 10px; }
 .cl-actions { display: flex; gap: 8px; margin-top: 12px; }
 
+/* ---------- costuri per tura ---------- */
+.costs { max-width: 560px; }
+.cost-row, .cost-total { display: flex; align-items: center; gap: 12px;
+                         padding: 9px 0; border-bottom: 1px solid var(--line); }
+.cost-label { flex: 1; font-size: 15px; }
+.cost-amt { font-family: var(--mono); font-size: 14px; }
+.cost-total { border-bottom: none; border-top: 2px solid var(--ink); font-weight: 600; }
+.cost-total span:last-child { font-family: var(--mono); }
+.cost-add { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.cost-add input[name=label] { flex: 1; min-width: 140px; }
+.cost-add input[name=amount] { width: 96px; }
+
 /* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.
    Dublam clasa ca sa batem .pswp__button { width: 50px } din photoswipe.css,
    care se incarca dupa fisierul asta. */

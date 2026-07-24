@@ -65,6 +65,14 @@ class Trail(db.Model):
         "Photo", backref="trail", cascade="all, delete-orphan", lazy=True,
         order_by="Photo.taken_at",
     )
+    costs = db.relationship(
+        "Cost", backref="trail", cascade="all, delete-orphan", lazy=True,
+        order_by="Cost.position",
+    )
+
+    @property
+    def cost_total_bani(self):
+        return sum(c.amount_bani for c in self.costs)
 
     @property
     def elev_max_display(self):
@@ -105,6 +113,15 @@ class Thought(db.Model):
         db.DateTime, default=lambda: datetime.now(timezone.utc),
         nullable=False, index=True,
     )
+
+
+class Cost(db.Model):
+    """O linie de cheltuiala pentru o tura (transport, cazare, mancare...)."""
+    id = db.Column(db.Integer, primary_key=True)
+    trail_id = db.Column(db.Integer, db.ForeignKey("trail.id"), nullable=False, index=True)
+    label = db.Column(db.String(120), nullable=False)
+    amount_bani = db.Column(db.Integer, nullable=False)   # suma in bani (RON * 100)
+    position = db.Column(db.Integer, default=0, nullable=False)
 
 
 class Checklist(db.Model):
