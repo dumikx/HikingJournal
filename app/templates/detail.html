@@ -340,6 +340,27 @@ let openLightbox = () => {};
     location.reload();
   });
 })();
+
+/* --- notitele lungi apar scurtate, cu desfacere pe loc --- */
+(function () {
+  const n = document.querySelector('.notes');
+  if (!n) return;
+  // masuram dupa doua cadre: in timpul parsarii line-clamp-ul nu e inca in layout
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    n.classList.add('clamped');
+    if (n.scrollHeight <= n.clientHeight + 2) { n.classList.remove('clamped'); return; }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'notes-more';
+    btn.textContent = 'mai mult';
+    btn.addEventListener('click', () => {
+      const clamped = n.classList.toggle('clamped');
+      btn.textContent = clamped ? 'mai mult' : 'mai puțin';
+    });
+    n.after(btn);
+    n.addEventListener('click', () => { if (n.classList.contains('clamped')) btn.click(); });
+  }));
+})();
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css">
 <script type="module">

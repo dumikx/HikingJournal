@@ -238,6 +238,11 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 .notes { white-space: pre-wrap; background: var(--card);
          border: 1.5px solid var(--line); border-left: 6px solid var(--ink);
          padding: 14px 18px; font-size: 15px; }
+.notes.clamped { display: -webkit-box; -webkit-line-clamp: 5;
+                 -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.notes-more { border: none; background: none; padding: 0; margin-top: 8px;
+              font-family: var(--mono); font-size: 12px; color: var(--blaze);
+              cursor: pointer; text-decoration: underline; }
 
 /* ---------- ganduri ---------- */
 .thought-form { max-width: 640px; margin-bottom: 28px; }
