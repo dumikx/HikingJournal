@@ -107,6 +107,31 @@ class Thought(db.Model):
     )
 
 
+class Checklist(db.Model):
+    """Lista reutilizabila de bifat inainte de tura (ex. rucsac de o zi)."""
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
+    name = db.Column(db.String(120), nullable=False)
+    position = db.Column(db.Integer, default=0, nullable=False)
+    created_at = db.Column(
+        db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    items = db.relationship(
+        "ChecklistItem", backref="checklist", cascade="all, delete-orphan",
+        lazy=True, order_by="ChecklistItem.position",
+    )
+
+
+class ChecklistItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    checklist_id = db.Column(
+        db.Integer, db.ForeignKey("checklist.id"), nullable=False, index=True
+    )
+    text = db.Column(db.String(200), nullable=False)
+    checked = db.Column(db.Boolean, default=False, nullable=False)
+    position = db.Column(db.Integer, default=0, nullable=False)
+
+
 class Photo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     trail_id = db.Column(db.Integer, db.ForeignKey("trail.id"), nullable=False)

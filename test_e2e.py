@@ -383,4 +383,39 @@ html = c.get("/note").get_data(as_text=True)
 assert "Nota vecinului" not in html and "Nota lui dumi" in html
 print("conturi multiple (inregistrare + validari + izolare date): OK")
 
+# --- checklist rucsac: creare, item, bifare (persista), reset, izolare ---
+r = c.post("/liste", data={"name": "Rucsac Retezat vara"}, follow_redirects=True)
+assert "Rucsac Retezat vara" in r.get_data(as_text=True)
+with app.app_context():
+    from app.models import Checklist
+    cl = Checklist.query.filter_by(name="Rucsac Retezat vara").first()
+    list_id = cl.id
+    assert cl.user_id is not None
+c.post(f"/liste/{list_id}/items", data={"text": "Frontală"})
+c.post(f"/liste/{list_id}/items", data={"text": "Pelerină"})
+with app.app_context():
+    from app.models import ChecklistItem
+    items = ChecklistItem.query.filter_by(checklist_id=list_id).order_by(ChecklistItem.position).all()
+    assert [i.text for i in items] == ["Frontală", "Pelerină"]
+    it_id = items[0].id
+# bifare via toggle (AJAX) -> persista
+r = c.post(f"/liste/items/{it_id}/toggle")
+assert r.get_json()["checked"] is True
+with app.app_context():
+    from app.models import ChecklistItem
+    assert ChecklistItem.query.get(it_id).checked is True
+# reset -> toate debifate
+c.post(f"/liste/{list_id}/reset")
+with app.app_context():
+    from app.models import ChecklistItem
+    assert all(not i.checked for i in ChecklistItem.query.filter_by(checklist_id=list_id))
+
+# vecinul nu vede/atinge lista lui dumi
+assert c2.get("/liste").status_code == 200
+assert "Rucsac Retezat vara" not in c2.get("/liste").get_data(as_text=True)
+assert c2.post(f"/liste/{list_id}/items", data={"text": "hack"}).status_code == 404
+assert c2.post(f"/liste/items/{it_id}/toggle").status_code == 404
+assert c2.post(f"/liste/{list_id}/delete").status_code == 404
+print("checklist (creare + item + bifare persistenta + reset + izolare): OK")
+
 print("\nTOATE TESTELE AU TRECUT")

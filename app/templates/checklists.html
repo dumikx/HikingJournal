@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Checklist rucsac — Carnet de munte{% endblock %}
+{% block content %}
+<div class="trail-head">
+  <div class="line1"><h1>Checklist rucsac</h1></div>
+  <div class="meta">Liste reutilizabile — bifează înainte de tură, apoi „Resetează” pentru data viitoare.</div>
+</div>
+
+<form class="cl-newlist" method="post" action="{{ url_for('checklists.create_list') }}">
+  <input type="text" name="name" placeholder="Listă nouă — ex. „Tură de o zi”" maxlength="120" required>
+  <button class="btn btn-primary" type="submit">Adaugă listă</button>
+</form>
+
+{% if lists %}
+<div class="cl-grid">
+  {% for cl in lists %}
+  {% set done = cl.items | selectattr('checked') | list | length %}
+  <section class="cl-card" data-list="{{ cl.id }}">
+    <header class="cl-head">
+      <h2>{{ cl.name }}</h2>
+      <span class="cl-count" data-total="{{ cl.items|length }}">{{ done }}/{{ cl.items|length }}</span>
+    </header>
+
+    <ul class="cl-items">
+      {% for it in cl.items %}
+      <li class="cl-item {{ 'checked' if it.checked }}" data-item="{{ it.id }}">
+        <label>
+          <input type="checkbox" {{ 'checked' if it.checked }}
+                 onchange="clToggle(this, {{ it.id }})">
+          <span>{{ it.text }}</span>
+        </label>
+        <form method="post" action="{{ url_for('checklists.delete_item', item_id=it.id) }}">
+          <button class="cl-x" type="submit" aria-label="Șterge">×</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+
+    <form class="cl-additem" method="post" action="{{ url_for('checklists.add_item', list_id=cl.id) }}">
+      <input type="text" name="text" placeholder="+ adaugă lucru" maxlength="200" required>
+    </form>
+
+    <div class="cl-actions">
+      <form method="post" action="{{ url_for('checklists.reset_list', list_id=cl.id) }}">
+        <button class="btn btn-ghost btn-small" type="submit">Resetează</button>
+      </form>
+      <form method="post" action="{{ url_for('checklists.delete_list', list_id=cl.id) }}"
+            onsubmit="return confirm('Ștergi lista „{{ cl.name }}”?');">
+        <button class="btn btn-danger btn-small" type="submit">Șterge lista</button>
+      </form>
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p class="thought-empty">Nicio listă încă. Fă prima — de exemplu „Tură de o zi”.</p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// bifarea se salveaza fara reload; contorul din antet se actualizeaza
+async function clToggle(input, itemId) {
+  const li = input.closest('.cl-item');
+  try {
+    const r = await fetch(`/liste/items/${itemId}/toggle`, {
+      method: 'POST', headers: { 'X-Requested-With': 'fetch' },
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    li.classList.toggle('checked', data.checked);
+  } catch (e) {
+    input.checked = !input.checked;   // revenim daca a esuat
+    alert('Nu am putut salva bifa — încearcă din nou.');
+    return;
+  }
+  const card = li.closest('.cl-card');
+  const total = card.querySelector('.cl-count').dataset.total;
+  const done = card.querySelectorAll('.cl-item.checked').length;
+  card.querySelector('.cl-count').textContent = `${done}/${total}`;
+}
+</script>
+{% endblock %}

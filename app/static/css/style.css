@@ -45,7 +45,25 @@ a { color: inherit; }
   content: ""; position: absolute; left: 6px; top: 0; bottom: 0; width: 6px;
   background: var(--blaze);
 }
-.topnav { display: flex; gap: 10px; }
+.topnav { display: flex; gap: 10px; align-items: center; }
+
+/* meniul "Utile" (dropdown pe <details>) */
+.menu { position: relative; }
+.menu > summary { list-style: none; user-select: none; }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu-list {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 1500;
+  background: var(--paper); border: 1.5px solid var(--ink); min-width: 190px;
+  display: flex; flex-direction: column;
+  box-shadow: 0 6px 20px rgba(20, 28, 24, .18);
+}
+.menu-list a {
+  padding: 11px 16px; text-decoration: none; color: var(--ink);
+  font-family: var(--display); font-weight: 600; font-size: 13px;
+  text-transform: uppercase; letter-spacing: .04em;
+}
+.menu-list a:hover { background: var(--ink); color: var(--paper); }
+.menu-list a + a { border-top: 1px solid var(--line); }
 
 /* ---------- butoane & formulare ---------- */
 .btn {
@@ -242,6 +260,31 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 
 .auth-alt { margin-top: 18px; font-family: var(--mono); font-size: 13px; }
 .auth-alt a { color: var(--blaze); }
+
+/* ---------- checklist rucsac ---------- */
+.cl-newlist { display: flex; gap: 10px; max-width: 640px; margin-bottom: 26px; }
+.cl-newlist input { flex: 1; }
+.cl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+           gap: 18px; align-items: start; }
+.cl-card { background: var(--card); border: 1.5px solid var(--line);
+           border-top: 5px solid var(--ink); padding: 14px 16px; }
+.cl-head { display: flex; align-items: baseline; justify-content: space-between;
+           gap: 10px; margin-bottom: 10px; }
+.cl-head h2 { font-family: var(--display); font-weight: 800; font-size: 18px; }
+.cl-count { font-family: var(--mono); font-size: 13px; color: #5a675f; }
+.cl-items { list-style: none; display: flex; flex-direction: column; }
+.cl-item { display: flex; align-items: center; justify-content: space-between;
+           gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.cl-item label { display: flex; align-items: center; gap: 10px; cursor: pointer;
+                 flex: 1; font-size: 15px; }
+.cl-item input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--ink); }
+.cl-item.checked label span { text-decoration: line-through; color: #8a938c; }
+.cl-x { border: none; background: none; color: var(--blaze); font-size: 20px;
+        line-height: 1; cursor: pointer; padding: 0 4px; opacity: .5; }
+.cl-x:hover { opacity: 1; }
+.cl-additem { margin-top: 10px; }
+.cl-additem input { width: 100%; font-size: 14px; padding: 7px 10px; }
+.cl-actions { display: flex; gap: 8px; margin-top: 12px; }
 
 /* lightbox: PhotoSwipe — doar butonul "Original" adaugat de noi.
    Dublam clasa ca sa batem .pswp__button { width: 50px } din photoswipe.css,

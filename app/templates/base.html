@@ -26,7 +26,13 @@
   {% if current_user.is_authenticated %}
   <nav class="topnav">
     <a class="btn btn-primary" href="{{ url_for('trails.create') }}">+ Tură nouă</a>
-    <a class="btn btn-ghost" href="{{ url_for('thoughts.index') }}">Note</a>
+    <details class="menu">
+      <summary class="btn btn-ghost">Utile ▾</summary>
+      <div class="menu-list">
+        <a href="{{ url_for('checklists.index') }}">Checklist rucsac</a>
+        <a href="{{ url_for('thoughts.index') }}">Note</a>
+      </div>
+    </details>
     <a class="btn btn-ghost" href="{{ url_for('auth.logout') }}">Ieșire</a>
   </nav>
   {% endif %}
@@ -43,6 +49,14 @@
 <main>{% block content %}{% endblock %}</main>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// inchide meniul "Utile" la click in afara sau pe un link din el
+document.addEventListener('click', ev => {
+  document.querySelectorAll('details.menu[open]').forEach(d => {
+    if (!d.contains(ev.target) || ev.target.closest('.menu-list a')) d.removeAttribute('open');
+  });
+});
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
