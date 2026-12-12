@@ -13,6 +13,12 @@ class Config:
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-only-change-me")
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Postgres-ul de pe Railway (sau proxy-ul din fata lui) inchide conexiunile
+    # ramase inactive. Fara verificare, pool-ul refolosea o conexiune moarta si
+    # cererea pica cu "SSL SYSCALL error: EOF detected" -> 500.
+    # pool_pre_ping: SELECT 1 inainte de folosire, reconectare transparenta;
+    # pool_recycle: conexiunile mai vechi de ~5 min se redeschid oricum.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
     MAX_CONTENT_LENGTH = 200 * 1024 * 1024  # upload-uri mari: GPX + poze in bulk
 
     # --- Cloudflare R2 (daca lipsesc, se foloseste stocare locala pe disc) ---
