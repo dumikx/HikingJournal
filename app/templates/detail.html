@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% from "_season.html" import season_badge %}
 {% block title %}{{ trail.title }} — Carnet de munte{% endblock %}
 {% block content %}
 <div class="trail-head">
   <div class="line1">
     {% if trail.marcaj %}<span class="blaze" data-m="{{ trail.marcaj }}" title="{{ marcaje.get(trail.marcaj, trail.marcaj) }}"></span>{% endif %}
+    {{ season_badge(trail, 24) }}
     <h1>{{ trail.title }}</h1>
     <div class="trail-actions">
       {% if trail.gpx_key %}<a class="btn btn-ghost" href="{{ url_for('trails.download_gpx', trail_id=trail.id) }}">GPX</a>{% endif %}

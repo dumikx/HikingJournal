@@ -26,6 +26,13 @@
       <label for="peak">Vârf</label>
       <input type="text" id="peak" name="peak" placeholder="ex: Peleaga 2509m">
     </div>
+    <div>
+      <label for="season">Sezon</label>
+      <select id="season" name="season">
+        {% for val, name in seasons %}<option value="{{ val }}">{{ name }}</option>{% endfor %}
+      </select>
+      <div class="hint">Automat: noiembrie–aprilie = iarnă.</div>
+    </div>
   </div>
 
   <label for="gpx">Fișier GPX</label>

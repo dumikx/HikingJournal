@@ -449,4 +449,29 @@ with app.app_context():
 assert c2.post(f"/trail/costs/{other_cost}/delete").status_code == 404
 print("costuri per tura (adaugare + total + validare + stergere + izolare): OK")
 
+
+# --- insemn de sezon: dedus din data + suprascris manual ---
+from app.models import Trail as _T  # noqa: E402
+from app.extensions import db as _db  # noqa: E402
+r = c.post("/trail/new", data={
+    "title": "Sezon test", "date": "2026-01-15",
+    "gpx": (io.BytesIO(make_gpx()), "s.gpx"),
+}, content_type="multipart/form-data", follow_redirects=True)
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and "season-iarna" in html, "ianuarie trebuia sa fie iarna"
+sid = int(re.search(r"/trail/(\d+)/edit", html).group(1))
+r = c.post(f"/trail/{sid}/edit", data={
+    "title": "Sezon test", "date": "2026-01-15", "season": "vara",
+}, follow_redirects=True)
+html = r.get_data(as_text=True)
+assert "season-vara" in html and "season-iarna" not in html, "suprascrierea manuala nu merge"
+assert "season-vara" in c.get("/").get_data(as_text=True), "lipseste insemnul pe card"
+r = c.post(f"/trail/{sid}/edit", data={
+    "title": "Sezon test", "date": "2026-07-10", "season": "",
+}, follow_redirects=True)
+assert "season-vara" in r.get_data(as_text=True), "iulie automat trebuia sa fie vara"
+with app.app_context():
+    assert _db.session.get(_T, sid).season is None, "Automat trebuie sa salveze NULL"
+print("sezon (dedus din data + manual + revenire la automat): OK")
+
 print("\nTOATE TESTELE AU TRECUT")

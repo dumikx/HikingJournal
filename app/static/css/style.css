@@ -353,3 +353,9 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- insemn de sezon (fulg = iarna, soare = vara) ---------- */
+.season { display: inline-flex; align-items: center; flex: none; line-height: 0; }
+.season-iarna { color: var(--blaze-blue); }
+.season-vara { color: #d98a00; }
+.card h3 .season { vertical-align: -2px; margin-right: 6px; }

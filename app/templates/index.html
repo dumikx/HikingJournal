@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_season.html" import season_badge %}
 {% block content %}
 <div class="page-head">
   <h1>Turele mele</h1>
@@ -29,7 +30,7 @@
   {% for t in trails %}
   <a class="card" href="{{ url_for('trails.detail', trail_id=t.id) }}" id="card-{{ t.id }}">
     {% if t.marcaj %}<span class="blaze" data-m="{{ t.marcaj }}" title="{{ t.marcaj }}"></span>{% endif %}
-    <h3>{{ t.title }}</h3>
+    <h3>{{ season_badge(t, 16) }}{{ t.title }}</h3>
     <div class="meta">{{ t.date.strftime("%d.%m.%Y") }}{% if t.massif %} · {{ t.massif }}{% endif %}{% if t.peak %} · {{ t.peak }}{% endif %}</div>
     {% set sp = t.spark_points() %}
     {% if sp %}

@@ -29,6 +29,15 @@
       <input type="text" id="peak" name="peak" value="{{ trail.peak or '' }}">
     </div>
     <div>
+      <label for="season">Sezon</label>
+      <select id="season" name="season">
+        {% for val, name in seasons %}
+        <option value="{{ val }}" {% if (trail.season or '') == val %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+      <div class="hint">Automat: noiembrie–aprilie = iarnă.</div>
+    </div>
+    <div>
       <label for="elev_max_override">Altitudine max (corecție)</label>
       <input type="number" id="elev_max_override" name="elev_max_override" min="0" max="9000"
              value="{{ trail.elev_max_override if trail.elev_max_override is not none else '' }}"

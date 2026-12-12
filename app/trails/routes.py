@@ -31,6 +31,15 @@ MARCAJE = [
 ]
 
 
+SEASONS = [("", "Automat (după dată)"), ("iarna", "Iarnă"), ("vara", "Vară")]
+
+
+def _season_from_form():
+    """'iarna' / 'vara' daca e ales explicit, altfel None (= dedus din data)."""
+    s = request.form.get("season", "")
+    return s if s in ("iarna", "vara") else None
+
+
 def _storage():
     return current_app.extensions["storage"]
 
@@ -211,7 +220,8 @@ def create():
             if wants_json:
                 return jsonify(error="Lipsește fișierul GPX."), 400
             flash("Lipsește fișierul GPX.")
-            return render_template("new.html", marcaje=MARCAJE, today=date.today().isoformat())
+            return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
+                           today=date.today().isoformat())
 
         gpx_bytes = gpx_file.read()
         try:
@@ -220,7 +230,8 @@ def create():
             if wants_json:
                 return jsonify(error=f"GPX invalid: {e}"), 400
             flash(f"GPX invalid: {e}")
-            return render_template("new.html", marcaje=MARCAJE, today=date.today().isoformat())
+            return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
+                           today=date.today().isoformat())
 
         trail = Trail(
             user_id=current_user.id,
@@ -229,6 +240,7 @@ def create():
             massif=request.form.get("massif", "").strip() or None,
             peak=request.form.get("peak", "").strip() or None,
             marcaj=request.form.get("marcaj") or None,
+            season=_season_from_form(),
             notes=request.form.get("notes", "").strip() or None,
             distance_km=stats["distance_km"], ascent_m=stats["ascent_m"],
             descent_m=stats["descent_m"], elev_min_m=stats["elev_min_m"],
@@ -253,7 +265,8 @@ def create():
                            redirect=url_for("trails.detail", trail_id=trail.id))
         return redirect(url_for("trails.detail", trail_id=trail.id))
 
-    return render_template("new.html", marcaje=MARCAJE, today=date.today().isoformat())
+    return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
+                           today=date.today().isoformat())
 
 
 @bp.route("/trail/<int:trail_id>/edit", methods=["GET", "POST"])
@@ -266,6 +279,7 @@ def edit(trail_id):
         trail.massif = request.form.get("massif", "").strip() or None
         trail.peak = request.form.get("peak", "").strip() or None
         trail.marcaj = request.form.get("marcaj") or None
+        trail.season = _season_from_form()
         trail.notes = request.form.get("notes", "").strip() or None
 
         # corectie manuala de altitudine maxima: gol = valoarea din GPX
@@ -286,7 +300,7 @@ def edit(trail_id):
         flash("Tură actualizată.")
         return redirect(url_for("trails.detail", trail_id=trail.id))
 
-    return render_template("edit.html", trail=trail, marcaje=MARCAJE)
+    return render_template("edit.html", trail=trail, marcaje=MARCAJE, seasons=SEASONS)
 
 
 @bp.route("/trail/<int:trail_id>/costs", methods=["POST"])

@@ -1,0 +1,27 @@
+{# Insemnul de sezon: fulg (iarna) sau soare (vara). SVG inline, nu emoji,
+   ca sa arate la fel pe orice telefon si sa se potriveasca cu restul. #}
+{% macro season_badge(trail, size=18) %}
+{%- set s = trail.season_display -%}
+{%- if s == "iarna" -%}
+<span class="season season-iarna" title="Tură de iarnă{% if not trail.season %} (după dată){% endif %}">
+  <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" aria-label="iarnă" role="img">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 2v20M3.3 7l17.4 10M3.3 17l17.4-10"/>
+      <path d="M9.5 3.8 12 6.3l2.5-2.5M9.5 20.2 12 17.7l2.5 2.5"/>
+      <path d="M3.6 10.6 6.9 9.7 6 6.3M20.4 13.4l-3.3.9.9 3.4"/>
+      <path d="M3.6 13.4l3.3.9-.9 3.4M20.4 10.6l-3.3-.9.9-3.4"/>
+    </g>
+  </svg>
+</span>
+{%- elif s == "vara" -%}
+<span class="season season-vara" title="Tură de vară{% if not trail.season %} (după dată){% endif %}">
+  <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" aria-label="vară" role="img">
+    <circle cx="12" cy="12" r="4.2" fill="currentColor"/>
+    <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+      <path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6"/>
+      <path d="M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>
+    </g>
+  </svg>
+</span>
+{%- endif -%}
+{% endmacro %}

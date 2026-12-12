@@ -32,6 +32,8 @@ class Trail(db.Model):
     massif = db.Column(db.String(100))          # ex: Retezat
     peak = db.Column(db.String(200))            # ex: Peleaga 2509m
     marcaj = db.Column(db.String(30))           # banda_rosie, cruce_albastra...
+    # "iarna" / "vara" setat manual; NULL = dedus din data (vezi season_display)
+    season = db.Column(db.String(10))
 
     # statistici calculate din GPX
     distance_km = db.Column(db.Float)
@@ -78,6 +80,15 @@ class Trail(db.Model):
     def elev_max_display(self):
         """Altitudinea maxima de afisat: corectia manuala, altfel cea din GPX."""
         return self.elev_max_override if self.elev_max_override is not None else self.elev_max_m
+
+    @property
+    def season_display(self):
+        """Sezonul afisat: alegerea manuala, altfel din data (noiembrie–aprilie = iarna)."""
+        if self.season in ("iarna", "vara"):
+            return self.season
+        if self.date is None:
+            return None
+        return "iarna" if self.date.month in (11, 12, 1, 2, 3, 4) else "vara"
 
     @property
     def track(self):
