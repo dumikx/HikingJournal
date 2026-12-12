@@ -2,10 +2,16 @@ import os
 
 
 def _database_url() -> str:
-    """Railway livrează postgres:// — SQLAlchemy vrea postgresql://."""
+    """Railway livrează postgres:// — SQLAlchemy vrea postgresql+psycopg2://.
+
+    Driverul e scris explicit: din SQLAlchemy 2.1, postgresql:// inseamna
+    psycopg (v3), care nu e instalat — aplicatia nici nu mai pornea.
+    """
     url = os.environ.get("DATABASE_URL", "sqlite:///trail_journal.db")
-    if url.startswith("postgres://"):
-        url = url.replace("postgres://", "postgresql://", 1)
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            url = "postgresql+psycopg2://" + url[len(prefix):]
+            break
     return url
 
 
