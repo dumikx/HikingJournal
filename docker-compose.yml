@@ -1,0 +1,68 @@
+# Carnet de munte pe Raspberry Pi: aplicatie + Postgres + Cloudflare Tunnel + backup.
+#
+# Datele Postgres si backup-urile stau pe SSD (DATA_DIR din .env), nu pe cardul SD:
+# baza scrie des, iar cardurile SD se uzeaza. Pozele raman in Cloudflare R2.
+# Niciun port nu e deschis in afara: accesul din internet vine doar prin tunnel.
+#
+# Pornire:   docker compose up -d --build
+# Loguri:    docker compose logs -f app
+# Detalii:   DEPLOY_PI.md
+
+services:
+  db:
+    image: postgres:${PG_VERSION:-17}
+    restart: unless-stopped
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: hj
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?seteaza POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: hikingjournal
+    volumes:
+      - ${DATA_DIR:?seteaza DATA_DIR in .env}/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hj -d hikingjournal"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/app.Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://hj:${POSTGRES_PASSWORD}@db:5432/hikingjournal
+    depends_on:
+      db:
+        condition: service_healthy
+    # doar pe Pi (127.0.0.1), pentru verificari locale cu curl; din afara nu se vede
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?seteaza TUNNEL_TOKEN in .env}
+    depends_on:
+      - app
+
+  backup:
+    build:
+      context: ./deploy/backup
+      args:
+        PG_VERSION: ${PG_VERSION:-17}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PGHOST: db
+      PGUSER: hj
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: hikingjournal
+    volumes:
+      - ${DATA_DIR}/backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
