@@ -22,11 +22,13 @@ def create_app(config_class=Config):
 
     from .auth import bp as auth_bp
     from .checklists import bp as checklists_bp
+    from .recap import bp as recap_bp
     from .thoughts import bp as thoughts_bp
     from .trails import bp as trails_bp
 
     app.register_blueprint(auth_bp, url_prefix="/auth")
     app.register_blueprint(checklists_bp)
+    app.register_blueprint(recap_bp)
     app.register_blueprint(thoughts_bp)
     app.register_blueprint(trails_bp)
 

@@ -474,4 +474,34 @@ with app.app_context():
     assert _db.session.get(_T, sid).season is None, "Automat trebuie sa salveze NULL"
 print("sezon (dedus din data + manual + revenire la automat): OK")
 
+
+# --- recap anual: pagina + imagini Instagram + zip + izolare ---
+import zipfile  # noqa: E402
+
+r = c.get("/recap")
+assert r.status_code == 302 and "/recap/" in r.headers["Location"]
+r = c.get("/recap/2026")
+html = r.get_data(as_text=True)
+assert r.status_code == 200 and "Recap 2026" in html and "/recap/2026/1.png" in html
+assert "Everest" in html
+for fmt, size in (("post", (1080, 1350)), ("story", (1080, 1920))):
+    for n in range(1, 6):
+        r = c.get(f"/recap/2026/{n}.png?format={fmt}")
+        assert r.status_code == 200 and r.mimetype == "image/png", f"slide {n} {fmt}"
+        assert Image.open(io.BytesIO(r.data)).size == size, f"dimensiune gresita {fmt}"
+assert c.get("/recap/2026/6.png").status_code == 404
+assert c.get("/recap/1999/1.png").status_code == 404, "an fara ture -> fara imagini"
+assert "Nicio tură" in c.get("/recap/1999").get_data(as_text=True)
+r = c.get("/recap/total")
+assert r.status_code == 200 and "Recap total" in r.get_data(as_text=True)
+assert c.get("/recap/total/3.png?format=story").status_code == 200
+r = c.get("/recap/2026.zip")
+assert r.status_code == 200 and r.mimetype == "application/zip"
+assert len(zipfile.ZipFile(io.BytesIO(r.data)).namelist()) == 5
+assert c.get("/recap/abc").status_code == 404
+# vecinul nu vede turele lui dumi in recap
+assert "Nicio tură" in c2.get("/recap/2026").get_data(as_text=True)
+assert c2.get("/recap/2026/1.png").status_code == 404
+print("recap anual (pagina + PNG post/story + zip + total + izolare): OK")
+
 print("\nTOATE TESTELE AU TRECUT")

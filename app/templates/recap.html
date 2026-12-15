@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ ctx.title }} — Carnet de munte{% endblock %}
+{% block content %}
+<div class="trail-head">
+  <div class="line1"><h1>{{ ctx.title }}</h1></div>
+  <div class="meta">Imagini gata de postat pe Instagram — carusel de {{ slides|length or 5 }} slide-uri.</div>
+</div>
+
+<nav class="recap-periods">
+  {% for y in years|reverse %}
+  <a class="btn {% if period == y|string %}btn-primary{% else %}btn-ghost{% endif %}"
+     href="{{ url_for('recap.page', period=y, format=fmt) }}">{{ y }}</a>
+  {% endfor %}
+  {% if years %}
+  <a class="btn {% if period == 'total' %}btn-primary{% else %}btn-ghost{% endif %}"
+     href="{{ url_for('recap.page', period='total', format=fmt) }}">Total</a>
+  {% endif %}
+</nav>
+
+{% if slides %}
+<div class="recap-bar">
+  <div class="recap-formats">
+    <a class="btn btn-small {% if fmt == 'post' %}btn-primary{% else %}btn-ghost{% endif %}"
+       href="{{ url_for('recap.page', period=period, format='post') }}">Postare 4:5</a>
+    <a class="btn btn-small {% if fmt == 'story' %}btn-primary{% else %}btn-ghost{% endif %}"
+       href="{{ url_for('recap.page', period=period, format='story') }}">Story 9:16</a>
+  </div>
+  <div class="recap-actions">
+    <button class="btn btn-primary" id="share-all" type="button" hidden>Distribuie</button>
+    <a class="btn btn-ghost" href="{{ zip_url }}">Descarcă toate (.zip)</a>
+  </div>
+</div>
+<p class="recap-summary">{{ summary }}</p>
+
+<div class="recap-strip recap-{{ fmt }}">
+  {% for src in slides %}
+  <figure>
+    <img src="{{ src }}" alt="Slide {{ loop.index }} din recap" loading="{{ 'eager' if loop.index <= 2 else 'lazy' }}">
+    <figcaption>
+      <span>{{ '%02d' % loop.index }}</span>
+      <a href="{{ src }}&dl=1">descarcă</a>
+    </figcaption>
+  </figure>
+  {% endfor %}
+</div>
+<p class="hint">Pe telefon, „Distribuie” deschide meniul de partajare cu toate imaginile — alege Instagram și postează-le ca un singur carusel.</p>
+{% else %}
+<div class="empty">Nicio tură în perioada asta — n-am din ce face recap.</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if slides %}
+<script>
+// Web Share cu fisiere: pe iPhone/Android deschide meniul de partajare cu
+// toate slide-urile (Instagram le ia ca un carusel). Butonul apare doar daca
+// browserul stie sa partajeze fisiere; altfel ramane descarcarea.
+(() => {
+  const btn = document.getElementById('share-all');
+  const urls = {{ slides|tojson }};
+  const probe = new File([new Blob()], 'x.png', { type: 'image/png' });
+  if (!navigator.canShare || !navigator.canShare({ files: [probe] })) return;
+  btn.hidden = false;
+  let files = null;
+  // pregatim fisierele dinainte: pe iOS, share() trebuie chemat imediat
+  // dupa click, nu dupa un fetch lung, altfel e refuzat
+  const ready = Promise.all(urls.map(async (u, i) => {
+    const r = await fetch(u, { credentials: 'same-origin' });
+    const b = await r.blob();
+    return new File([b], `recap-{{ period }}-${i + 1}.png`, { type: 'image/png' });
+  })).then(f => { files = f; });
+  btn.addEventListener('click', async () => {
+    if (!files) { btn.textContent = 'Se pregătesc…'; await ready; btn.textContent = 'Distribuie'; }
+    try {
+      await navigator.share({ files, title: {{ ctx.title|tojson }} });
+    } catch (e) {
+      if (e.name !== 'AbortError') alert('Partajarea n-a mers: ' + e.message);
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
