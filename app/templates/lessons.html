@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_journal.html" import lesson_row %}
+{% block title %}Lucruri învățate — Carnet de munte{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Lucruri învățate</h1>
+  {% if total %}<div class="totals"><b>{{ total }}</b> {{ 'punct' if total == 1 else 'puncte' }} din <b>{{ groups|length }}</b> {{ 'tură' if groups|length == 1 else 'ture' }}</div>{% endif %}
+</div>
+
+{% if groups %}
+<input type="text" id="lesson-search" class="lesson-search" placeholder="Caută: colțari, apă, plecare…" aria-label="Caută în lucrurile învățate">
+<div id="lesson-none" class="empty" hidden>Nimic găsit.</div>
+{% for t in groups %}
+<section class="lesson-group" data-title="{{ t.title }} {{ t.massif or '' }}">
+  <h2><a href="{{ url_for('trails.detail', trail_id=t.id) }}#invatat">{{ t.title }}</a>
+    <small>{{ t.date.strftime("%d.%m.%Y") }}{% if t.massif %} · {{ t.massif }}{% endif %}</small></h2>
+  <ul class="lessons">{% for l in t.lessons %}{{ lesson_row(l) }}{% endfor %}</ul>
+</section>
+{% endfor %}
+{% else %}
+<div class="empty">Nimic încă. Deschide o tură și scrie la „Lucruri învățate”, iar punctele se adună aici.</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/journal.js') }}"></script>
+{% endblock %}

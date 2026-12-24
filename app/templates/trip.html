@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_season.html" import season_badge %}
+{% from "_journal.html" import notes_box, lesson_row, lessons_add %}
 {% block title %}{{ trip.name }} — Carnet de munte{% endblock %}
 {% set colors = ["#c1301f", "#1f4e9c", "#e0a800", "#2f7d4f", "#7a4a9e", "#22332c"] %}
 {% block content %}
@@ -77,13 +78,25 @@
 </div>
 {% endfor %}
 
-{% if trip.notes or trip.days|selectattr("notes")|list %}
-<div class="section-title">Notițe</div>
-{% if trip.notes %}<div class="notes">{{ trip.notes }}</div>{% endif %}
+<div class="section-title" id="ganduri">Gânduri</div>
+{{ notes_box(url_for('trails.trip_save_notes', trip_id=trip.id), trip.notes, "Cum a fost expediția…") }}
 {% for t in trip.days if t.notes %}
 <div class="day-label">{{ t.title }}</div>
-<div class="notes">{{ t.notes }}</div>
+{{ notes_box(url_for('trails.save_notes', trail_id=t.id), t.notes) }}
 {% endfor %}
+
+{% if trip.days %}
+<div class="section-title section-head" id="invatat">
+  <span>Lucruri învățate</span>
+  <a class="section-link" href="{{ url_for('trails.lessons') }}">vezi toate →</a>
+</div>
+{% for t in trip.days %}
+<div class="lesson-day" {% if not t.lessons %}hidden{% endif %}>
+  <div class="day-label"><span class="day-dot" style="background:{{ colors[loop.index0 % colors|length] }}"></span>Ziua {{ loop.index }}</div>
+  <ul class="lessons" data-add="{{ url_for('trails.lesson_add', trail_id=t.id) }}">{% for l in t.lessons %}{{ lesson_row(l) }}{% endfor %}</ul>
+</div>
+{% endfor %}
+{{ lessons_add(trip.days) }}
 {% endif %}
 
 <div class="section-title" id="costuri">Costuri{% if trip.cost_total_bani %} · {{ trip.cost_total_bani | lei }}{% endif %}</div>
@@ -114,12 +127,10 @@
 </div>
 
 <details class="trip-edit">
-  <summary>Editează numele și notițele expediției</summary>
+  <summary>Redenumește expediția</summary>
   <form method="post" action="{{ url_for('trails.trip_edit', trip_id=trip.id) }}">
     <label for="name">Nume</label>
     <input type="text" id="name" name="name" value="{{ trip.name }}" maxlength="200" required>
-    <label for="notes">Notițe</label>
-    <textarea id="notes" name="notes">{{ trip.notes or '' }}</textarea>
     <div class="form-actions"><button class="btn btn-primary" type="submit">Salvează</button></div>
   </form>
 </details>
@@ -128,6 +139,7 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 <script src="{{ url_for('static', filename='js/photo-upload.js') }}"></script>
+<script src="{{ url_for('static', filename='js/journal.js') }}"></script>
 <script>
 const days = {{ days|tojson }};
 const photos = {{ photos|tojson }};

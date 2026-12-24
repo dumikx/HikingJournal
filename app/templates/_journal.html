@@ -1,0 +1,44 @@
+{# Gandurile (jurnalul turei) si lucrurile invatate, editabile direct in pagina.
+   Comportamentul e in static/js/journal.js. #}
+
+{% macro notes_box(url, text, placeholder="Cum a fost tura…") %}
+<div class="journal" data-url="{{ url }}">
+  <div class="journal-view" {% if not text %}hidden{% endif %}>
+    <div class="notes">{{ text or '' }}</div>
+    <button class="notes-more journal-edit" type="button">editează</button>
+  </div>
+  <form class="journal-form" {% if text %}hidden{% endif %}>
+    <textarea name="notes" placeholder="{{ placeholder }}" aria-label="Gânduri">{{ text or '' }}</textarea>
+    <div class="journal-actions">
+      <button class="btn btn-ghost btn-small" type="submit">Salvează</button>
+      <button class="btn btn-ghost btn-small journal-cancel" type="button" {% if not text %}hidden{% endif %}>Renunță</button>
+      <span class="journal-status" role="status"></span>
+    </div>
+  </form>
+</div>
+{% endmacro %}
+
+{% macro lesson_row(l) %}
+<li class="lesson" data-url="{{ url_for('trails.lesson_edit', lesson_id=l.id) }}">
+  <span class="lesson-text">{{ l.body }}</span>
+  <button class="lesson-btn lesson-edit" type="button" aria-label="Editează">✎</button>
+  <button class="cl-x lesson-del" type="button" aria-label="Șterge">×</button>
+</li>
+{% endmacro %}
+
+{# days: zilele intre care se alege la adaugare; o singura tura = fara selector #}
+{% macro lessons_add(days) %}
+<form class="lesson-add">
+  {% if days|length > 1 %}
+  <select name="day" aria-label="Ziua">
+    {% for d in days %}<option value="{{ url_for('trails.lesson_add', trail_id=d.id) }}">Ziua {{ loop.index }}</option>{% endfor %}
+  </select>
+  {% else %}
+  <input type="hidden" name="day" value="{{ url_for('trails.lesson_add', trail_id=days[0].id) }}">
+  {% endif %}
+  <textarea name="body" rows="1" required aria-label="Lucru învățat"
+            placeholder="ex. Pornesc cu o oră mai devreme iarna"></textarea>
+  <button class="btn btn-ghost btn-small" type="submit">Adaugă</button>
+</form>
+<div class="hint">Un rând = un punct. Poți lipi o listă întreagă.</div>
+{% endmacro %}

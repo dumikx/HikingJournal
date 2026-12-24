@@ -106,7 +106,7 @@ print("statistici + potrivire poze: OK")
 r = c.get(f"/trail/{trail_id}")
 html = r.get_data(as_text=True)
 assert r.status_code == 200
-for needle in ["Test Peleaga", "trail-map", "profile", "Notițe", "banda_rosie", "Poze (2)"]:
+for needle in ["Test Peleaga", "trail-map", "profile", "Gânduri", "Lucruri învățate", "banda_rosie", "Poze (2)"]:
     assert needle in html, f"lipseste din detaliu: {needle}"
 print("pagina detaliu: OK")
 
@@ -671,5 +671,50 @@ for i in ids:
 with app.app_context():
     assert _db.session.get(Trip, uid) is None
 print("expeditii: creare din mai multe GPX-uri + pauza de noapte + stergere: OK")
+
+
+# --- ganduri editabile in pagina + lucruri invatate ---
+c.post(f"/trail/{sid}/edit", data={"title": "Sezon test", "date": "2026-07-10", "notes": ""})
+html = c.get(f"/trail/{sid}").get_data(as_text=True)
+assert 'id="ganduri"' in html and 'id="invatat"' in html, "sectiunile goale trebuie sa apara"
+r = c.post(f"/trail/{sid}/notes", json={"notes": "  Linia 1\r\nLinia <2>  "})
+assert r.get_json()["notes"] == "Linia 1\nLinia <2>"
+assert "Linia &lt;2&gt;" in c.get(f"/trail/{sid}").get_data(as_text=True), "textul trebuie escapat"
+assert c.post(f"/trail/{sid}/notes", json={}).status_code == 400, "camp lipsa nu are voie sa stearga"
+r = c.post(f"/trail/{sid}/lessons", json={"body": "- Plec mai devreme\n\n2) Colțari ascuțiți\n3 perechi de mănuși <b>"})
+assert r.status_code == 200 and r.get_json()["html"].count('class="lesson"') == 3
+assert "&lt;b&gt;" in r.get_json()["html"]
+assert c.post(f"/trail/{sid}/lessons", json={"body": " \n  \n"}).status_code == 400
+with app.app_context():
+    from app.models import Lesson
+    ls = _db.session.get(Trail, sid).lessons
+    assert [x.body for x in ls][:3] == ["Plec mai devreme", "Colțari ascuțiți", "3 perechi de mănuși <b>"]
+    l1, l2 = ls[0].id, ls[1].id
+html = c.get("/invatate").get_data(as_text=True)
+assert "Plec mai devreme" in html and "Sezon test" in html
+assert c.post(f"/lesson/{l1}", json={"body": "Plec la 6"}).get_json()["body"] == "Plec la 6"
+assert c.post(f"/lesson/{l2}", json={}).status_code == 400
+assert c.post(f"/lesson/{l2}", json={"body": ""}).status_code == 200
+html = c.get("/invatate").get_data(as_text=True)
+assert "Plec la 6" in html and "Colțari ascuțiți" not in html
+# izolare intre conturi
+assert "Plec la 6" not in c2.get("/invatate").get_data(as_text=True)
+assert c2.post(f"/lesson/{l1}", json={"body": "x"}).status_code == 404
+assert c2.post(f"/trail/{sid}/lessons", json={"body": "x"}).status_code == 404
+assert c2.post(f"/trail/{sid}/notes", json={"notes": "x"}).status_code == 404
+# pagina expeditiei; redenumirea nu sterge gandurile
+with app.app_context():
+    tp = Trip.query.filter_by(name="Doua").one()
+    tp_id, day2 = tp.id, tp.days[1].id
+assert c2.post(f"/trip/{tp_id}/notes", json={"notes": "x"}).status_code == 404
+c.post(f"/trip/{tp_id}/notes", json={"notes": "Gând de expediție"})
+c.post(f"/trail/{day2}/lessons", json={"body": "Mai multă apă"})
+c.post(f"/trip/{tp_id}/edit", data={"name": "Doua bis"})
+html = c.get(f"/trip/{tp_id}").get_data(as_text=True)
+assert "Doua bis" in html and "Gând de expediție" in html and "Mai multă apă" in html
+c.post(f"/trail/{sid}/delete")
+with app.app_context():
+    assert _db.session.get(Lesson, l1) is None
+print("ganduri + lucruri invatate (editare in pagina, lista comuna, izolare): OK")
 
 print("\nTOATE TESTELE AU TRECUT")

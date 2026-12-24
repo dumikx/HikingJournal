@@ -213,6 +213,10 @@ class Trail(db.Model):
         "Cost", backref="trail", cascade="all, delete-orphan", lazy=True,
         order_by="Cost.position",
     )
+    lessons = db.relationship(
+        "Lesson", backref="trail", cascade="all, delete-orphan", lazy=True,
+        order_by="Lesson.position",
+    )
 
     @property
     def cost_total_bani(self):
@@ -252,6 +256,17 @@ class Thought(db.Model):
     created_at = db.Column(
         db.DateTime, default=lambda: datetime.now(timezone.utc),
         nullable=False, index=True,
+    )
+
+
+class Lesson(db.Model):
+    """Un lucru invatat dintr-o tura: un punct scurt. Se aduna toate in /invatate."""
+    id = db.Column(db.Integer, primary_key=True)
+    trail_id = db.Column(db.Integer, db.ForeignKey("trail.id"), nullable=False, index=True)
+    body = db.Column(db.Text, nullable=False)
+    position = db.Column(db.Integer, default=0, nullable=False)
+    created_at = db.Column(
+        db.DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )
 
 

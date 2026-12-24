@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_season.html" import season_badge %}
+{% from "_journal.html" import notes_box, lesson_row, lessons_add %}
 {% block title %}{{ trail.title }} — Carnet de munte{% endblock %}
 {% block content %}
 {% if trail.trip %}
@@ -95,10 +96,17 @@
   {% endfor %}
 </div>
 
-{% if trail.notes %}
-<div class="section-title">Notițe</div>
-<div class="notes">{{ trail.notes }}</div>
-{% endif %}
+<div class="section-title" id="ganduri">Gânduri</div>
+{{ notes_box(url_for('trails.save_notes', trail_id=trail.id), trail.notes) }}
+
+<div class="section-title section-head" id="invatat">
+  <span>Lucruri învățate</span>
+  <a class="section-link" href="{{ url_for('trails.lessons') }}">vezi toate →</a>
+</div>
+<ul class="lessons" data-add="{{ url_for('trails.lesson_add', trail_id=trail.id) }}">
+  {% for l in trail.lessons %}{{ lesson_row(l) }}{% endfor %}
+</ul>
+{{ lessons_add([trail]) }}
 
 <div class="section-title" id="costuri">Costuri{% if trail.costs %} · {{ trail.cost_total_bani | lei }}{% endif %}</div>
 <div class="costs">
@@ -126,6 +134,7 @@
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 <script src="{{ url_for('static', filename='js/photo-upload.js') }}"></script>
+<script src="{{ url_for('static', filename='js/journal.js') }}"></script>
 <script>
 const track = {{ track_json|safe }};
 const photos = {{ photos_json|safe }};
@@ -377,27 +386,6 @@ let openLightbox = () => {};
     }
     location.reload();
   });
-})();
-
-/* --- notitele lungi apar scurtate, cu desfacere pe loc --- */
-(function () {
-  const n = document.querySelector('.notes');
-  if (!n) return;
-  // masuram dupa doua cadre: in timpul parsarii line-clamp-ul nu e inca in layout
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    n.classList.add('clamped');
-    if (n.scrollHeight <= n.clientHeight + 2) { n.classList.remove('clamped'); return; }
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'notes-more';
-    btn.textContent = 'mai mult';
-    btn.addEventListener('click', () => {
-      const clamped = n.classList.toggle('clamped');
-      btn.textContent = clamped ? 'mai mult' : 'mai puțin';
-    });
-    n.after(btn);
-    n.addEventListener('click', () => { if (n.classList.contains('clamped')) btn.click(); });
-  }));
 })();
 </script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css">

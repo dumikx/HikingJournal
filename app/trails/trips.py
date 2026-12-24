@@ -354,7 +354,6 @@ def trip_detail(trip_id):
 def trip_edit(trip_id):
     trip = own_trip(trip_id)
     trip.name = request.form.get("name", "").strip()[:200] or trip.name
-    trip.notes = request.form.get("notes", "").strip() or None
     db.session.commit()
     flash("Expediție actualizată.")
     return redirect(url_for("trails.trip_detail", trip_id=trip.id))
