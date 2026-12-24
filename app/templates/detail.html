@@ -2,6 +2,16 @@
 {% from "_season.html" import season_badge %}
 {% block title %}{{ trail.title }} — Carnet de munte{% endblock %}
 {% block content %}
+{% if trail.trip %}
+{% set sib = trail.trip.days %}
+{% set pos = sib.index(trail) %}
+<nav class="trip-nav">
+  <a href="{{ url_for('trails.trip_detail', trip_id=trail.trip_id) }}">{{ trail.trip.name }}</a>
+  <span>ziua {{ pos + 1 }} din {{ sib|length }}</span>
+  {% if pos > 0 %}<a href="{{ url_for('trails.detail', trail_id=sib[pos - 1].id) }}">← ziua {{ pos }}</a>{% endif %}
+  {% if pos + 1 < sib|length %}<a href="{{ url_for('trails.detail', trail_id=sib[pos + 1].id) }}">ziua {{ pos + 2 }} →</a>{% endif %}
+</nav>
+{% endif %}
 <div class="trail-head">
   <div class="line1">
     {% if trail.marcaj %}<span class="blaze" data-m="{{ trail.marcaj }}" title="{{ marcaje.get(trail.marcaj, trail.marcaj) }}"></span>{% endif %}
@@ -10,6 +20,7 @@
     <div class="trail-actions">
       {% if trail.gpx_key %}<a class="btn btn-ghost" href="{{ url_for('trails.download_gpx', trail_id=trail.id) }}">GPX</a>{% endif %}
       <a class="btn btn-ghost" href="{{ url_for('trails.edit', trail_id=trail.id) }}">Editează</a>
+      {% if not trail.trip %}<a class="btn btn-ghost" href="{{ url_for('trails.split', trail_id=trail.id) }}">Împarte pe zile</a>{% endif %}
       <form method="post" action="{{ url_for('trails.delete', trail_id=trail.id) }}"
             onsubmit="return confirm('Ștergi definitiv tura și pozele ei?');">
         <button class="btn btn-danger" type="submit">Șterge</button>
@@ -61,6 +72,14 @@
   <span id="sel-count">0 selectate</span>
   <button class="btn btn-ghost btn-small" type="button" id="sel-all">Selectează tot</button>
   <button class="btn btn-danger btn-small" type="button" id="sel-delete" disabled>Șterge selectatele</button>
+  {% if trail.trip and trail.trip.days|length > 1 %}
+  <select id="sel-move" disabled aria-label="Mută pozele selectate în altă zi">
+    <option value="">Mută în…</option>
+    {% for d in trail.trip.days if d.id != trail.id %}
+    <option value="{{ d.id }}">{{ d.date.strftime("%d.%m") }} · {{ d.title }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
   <button class="btn btn-ghost btn-small" type="button" id="sel-cancel">Renunță</button>
 </div>
 <div class="gallery" id="gallery">
@@ -233,6 +252,7 @@ let openLightbox = () => {};
   const bar = document.getElementById('select-bar');
   const countEl = document.getElementById('sel-count');
   const delBtn = document.getElementById('sel-delete');
+  const moveSel = document.getElementById('sel-move');   // doar la expeditii
   const selected = new Set();
   let selecting = false;
 
@@ -253,7 +273,23 @@ let openLightbox = () => {};
   function update() {
     countEl.textContent = selected.size + ' selectate';
     delBtn.disabled = !selected.size;
+    if (moveSel) moveSel.disabled = !selected.size;
   }
+
+  if (moveSel) moveSel.addEventListener('change', async () => {
+    if (!moveSel.value || !selected.size) return;
+    moveSel.disabled = true;
+    try {
+      await photoPostJson('/trail/{{ trail.id }}/photos/move', {
+        photo_ids: Array.from(selected), target_id: parseInt(moveSel.value, 10),
+      });
+      location.reload();
+    } catch (e) {
+      alert('Mutarea a eșuat: ' + (e.message || e));
+      moveSel.value = '';
+      moveSel.disabled = false;
+    }
+  });
 
   function setMode(on) {
     selecting = on;

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Împarte pe zile — {{ trail.title }}{% endblock %}
+{% block content %}
+<h1>Împarte pe zile</h1>
+<p>„{{ trail.title }}” devine o expediție, cu câte o tură pentru fiecare zi. Nicio poză nu se șterge și nu se urcă din nou: fiecare trece la ziua în care a fost făcută.</p>
+
+<form class="form-narrow" id="split-form">
+  <label for="gpx">GPX-urile originale, câte unul pe zi</label>
+  <input type="file" id="gpx" name="gpx" accept=".gpx" multiple>
+  <div class="hint">Alege-le pe toate deodată. Fără fișiere, încerc să împart GPX-ul turei la pauza de peste noapte. La unele GPX-uri unite asta nu merge, pentru că orele au fost mutate.</div>
+
+  <div id="split-preview"></div>
+  <div id="form-error" class="form-error" style="display:none"></div>
+
+  <div class="form-actions">
+    <button class="btn btn-ghost" type="submit" id="preview-btn">Vezi împărțirea</button>
+    <button class="btn btn-primary" type="button" id="apply-btn" hidden>Împarte tura</button>
+    <a class="btn btn-ghost" href="{{ url_for('trails.detail', trail_id=trail.id) }}">Renunță</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById('split-form');
+  const gpx = document.getElementById('gpx');
+  const box = document.getElementById('split-preview');
+  const err = document.getElementById('form-error');
+  const applyBtn = document.getElementById('apply-btn');
+  const previewBtn = document.getElementById('preview-btn');
+
+  const hm = m => m == null ? '–' : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+
+  async function send(action) {
+    const fd = new FormData(form);
+    if (!gpx.files.length) fd.delete('gpx');
+    fd.set('action', action);
+    err.style.display = 'none';
+    previewBtn.disabled = applyBtn.disabled = true;
+    try {
+      const r = await fetch(location.href, { method: 'POST', body: fd });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+      return data;
+    } catch (e) {
+      err.textContent = e.message || e;
+      err.style.display = 'block';
+      return null;
+    } finally {
+      previewBtn.disabled = applyBtn.disabled = false;
+    }
+  }
+
+  function reset() { box.innerHTML = ''; applyBtn.hidden = true; }
+  gpx.addEventListener('change', reset);
+
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    reset();
+    const p = await send('preview');
+    if (!p) return;
+    box.innerHTML = `<table class="split-table">
+      <thead><tr><th>Zi</th><th>km</th><th>↑ m</th><th>Durată</th><th>Poze</th></tr></thead>
+      <tbody>${p.days.map((d, i) => `<tr><td>${i + 1} · ${d.date}</td><td>${d.distance_km}</td>
+        <td>${d.ascent_m}</td><td>${hm(d.duration_min)}</td><td>${d.photos}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td>${p.total.distance_km}</td><td>${p.total.ascent_m}</td><td></td>
+        <td>${p.days.reduce((s, d) => s + d.photos, 0)}</td></tr>
+        <tr><td>Acum</td><td>${p.current.distance_km ?? '–'}</td><td>${p.current.ascent_m ?? '–'}</td><td></td><td></td></tr></tfoot>
+      </table>` +
+      (p.undated ? `<p class="hint">${p.undated} poze nu au dată, deci rămân la ziua 1. Le poți muta după aceea din „Selectează”.</p>` : '') +
+      (p.warning ? `<div class="form-error">${p.warning}</div>` : '');
+    applyBtn.hidden = false;
+  });
+
+  applyBtn.addEventListener('click', async () => {
+    const r = await send('apply');
+    if (r) location.href = r.redirect;
+  });
+})();
+</script>
+{% endblock %}

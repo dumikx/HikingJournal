@@ -5,9 +5,10 @@ din variabile de mediu fara modificari de cod.
 """
 import math
 import re
-from datetime import timedelta
+from datetime import timedelta, timezone
 
 import gpxpy
+import gpxpy.gpx
 
 
 def _fix_unbound_prefixes(xml_text):
@@ -79,18 +80,66 @@ def _rdp(points, tolerance_m):
     return [p for p, k in zip(points, keep) if k]
 
 
-def parse_gpx(file_obj, config):
-    """Intoarce dict cu statistici, traseu simplificat si profil de elevatie."""
-    raw = file_obj.read()
+def _load_gpx(raw):
+    """Text sau bytes -> obiect gpxpy, cu repararea prefixelor nedeclarate."""
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8-sig", errors="replace")
     try:
-        gpx = gpxpy.parse(raw)
+        return gpxpy.parse(raw)
     except Exception:
         fixed = _fix_unbound_prefixes(raw)
         if fixed is None:
             raise
-        gpx = gpxpy.parse(fixed)
+        return gpxpy.parse(fixed)
+
+
+def split_gpx_by_gap(raw, gap_hours):
+    """Imparte un GPX la pauzele mai lungi de `gap_hours` (noaptea la cort/refugiu).
+
+    Intoarce lista de GPX-uri (bytes), cate unul pe zi; un singur element daca
+    nu e nicio pauza. Merge doar daca orele din fisier sunt cele reale: unele
+    tool-uri de "merge" muta orele zilei a doua ca sa le lipeasca de prima.
+    """
+    points = [p for tr in _load_gpx(raw).tracks for seg in tr.segments for p in seg.points]
+    chunks, last = [[]], None
+    for p in points:
+        if last and p.time and (p.time - last).total_seconds() >= gap_hours * 3600:
+            chunks.append([])
+        chunks[-1].append(p)
+        last = p.time or last
+    chunks = [c for c in chunks if len(c) >= 2]
+    if len(chunks) < 2:
+        return [raw]
+    out = []
+    for chunk in chunks:
+        g = gpxpy.gpx.GPX()
+        g.creator = "Carnet de munte"
+        track, seg = gpxpy.gpx.GPXTrack(), gpxpy.gpx.GPXTrackSegment()
+        seg.points = [gpxpy.gpx.GPXTrackPoint(p.latitude, p.longitude, p.elevation, p.time)
+                      for p in chunk]
+        track.segments.append(seg)
+        g.tracks.append(track)
+        out.append(g.to_xml().encode("utf-8"))
+    return out
+
+
+def track_window(points, tz):
+    """(inceput, sfarsit) in ora locala, fara tzinfo. None daca GPX-ul nu are ore."""
+    times = [p[3] for p in points if p[3]]
+    if not times:
+        return None
+    return tuple(to_local(t, tz) for t in (times[0], times[-1]))
+
+
+def to_local(t, tz):
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    return t.astimezone(tz).replace(tzinfo=None)
+
+
+def parse_gpx(file_obj, config):
+    """Intoarce dict cu statistici, traseu simplificat si profil de elevatie."""
+    gpx = _load_gpx(file_obj.read())
 
     pts = []  # (lat, lon, ele, time)
     for track in gpx.tracks:
@@ -173,7 +222,7 @@ def parse_gpx(file_obj, config):
     }
 
 
-def match_photo_to_track(taken_at_local, points, config):
+def match_photo_to_track(taken_at_local, points, config, offset_hours=None):
     """Plaseaza o poza pe traseu dupa timestamp.
 
     EXIF e in ora locala; punctele GPX au timp UTC. Aplicam offsetul
@@ -184,7 +233,9 @@ def match_photo_to_track(taken_at_local, points, config):
     if not timed or not taken_at_local:
         return None
 
-    offset = timedelta(hours=config["PHOTO_TZ_OFFSET_HOURS"])
+    if offset_hours is None:
+        offset_hours = config["PHOTO_TZ_OFFSET_HOURS"]
+    offset = timedelta(hours=offset_hours)
     target_utc = taken_at_local - offset
 
     best = None

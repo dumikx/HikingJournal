@@ -25,13 +25,16 @@
   </select>
 </form>
 
-{% if trails %}
+{% if outings %}
 <div class="cards">
-  {% for t in trails %}
-  <a class="card" href="{{ url_for('trails.detail', trail_id=t.id) }}" id="card-{{ t.id }}">
+  {% for t in outings %}
+  {# o expeditie (Trip) are "days"; o tura simpla (Trail) nu #}
+  {% set is_trip = t.days is defined %}
+  <a class="card {% if is_trip %}card-trip{% endif %}" id="card-{{ 'trip-' if is_trip }}{{ t.id }}"
+     href="{{ url_for('trails.trip_detail', trip_id=t.id) if is_trip else url_for('trails.detail', trail_id=t.id) }}">
     {% if t.marcaj %}<span class="blaze" data-m="{{ t.marcaj }}" title="{{ t.marcaj }}"></span>{% endif %}
     <h3>{{ season_badge(t, 16) }}{{ t.title }}</h3>
-    <div class="meta">{{ t.date.strftime("%d.%m.%Y") }}{% if t.massif %} · {{ t.massif }}{% endif %}{% if t.peak %} · {{ t.peak }}{% endif %}</div>
+    <div class="meta">{% if is_trip %}<b>{{ t.days|length }} {{ 'zi' if t.days|length == 1 else 'zile' }}</b> · {{ t.date.strftime("%d.%m") }}–{{ t.date_end.strftime("%d.%m.%Y") }}{% else %}{{ t.date.strftime("%d.%m.%Y") }}{% endif %}{% if t.massif %} · {{ t.massif }}{% endif %}{% if t.peak %} · {{ t.peak }}{% endif %}</div>
     {% set sp = t.spark_points() %}
     {% if sp %}
     <svg class="spark" width="160" height="36" viewBox="0 0 160 36" aria-hidden="true">
@@ -43,7 +46,8 @@
       <span><b>{{ t.distance_km }}</b> km</span>
       <span>↑ <b>{{ t.ascent_m }}</b> m</span>
       {% if t.duration_min %}<span><b>{{ t.duration_min // 60 }}h{{ '%02d' % (t.duration_min % 60) }}</b></span>{% endif %}
-      {% if t.photos %}<span><b>{{ t.photos|length }}</b> poze</span>{% endif %}
+      {% set n_photos = t.photo_count if is_trip else t.photos|length %}
+      {% if n_photos %}<span><b>{{ n_photos }}</b> poze</span>{% endif %}
     </div>
   </a>
   {% endfor %}
@@ -89,12 +93,14 @@ if (trails.length) {
       L.polyline(t.track, { color: '#22332c', weight: 2.5, opacity: .75 }).addTo(tracks);
       t.track.forEach(p => bounds.extend(p));
     }
+    if (!t.pin) return;   // zilele 2+ ale unei expeditii: doar traseul, fara punct
+    const o = t.trip || t;
     const m = L.marker([t.lat, t.lng], {
       icon: L.divIcon({ className: 'trail-pin', html: '<i></i>', iconSize: [16, 16] }),
     });
     m.bindPopup(
-      `<b>${t.title}</b><br>${t.date} · ${t.distance_km ?? '?'} km · ↑${t.ascent_m ?? '?'} m` +
-      `<br><a href="${t.url}">Deschide tura →</a>`
+      `<b>${o.title}</b><br>${t.date}${t.trip ? ` · ${o.days} zile` : ''} · ${o.distance_km ?? '?'} km · ↑${o.ascent_m ?? '?'} m` +
+      `<br><a href="${o.url}">Deschide tura →</a>`
     );
     clusters.addLayer(m);
     bounds.extend([t.lat, t.lng]);

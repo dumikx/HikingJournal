@@ -45,6 +45,12 @@ class Config:
     # EXIF e in ora locala, GPX in UTC. Romania: +2 iarna / +3 vara.
     PHOTO_TZ_OFFSET_HOURS = float(os.environ.get("PHOTO_TZ_OFFSET_HOURS", 3))
 
+    # --- Expeditii (ture de mai multe zile) ---
+    # pauza din GPX de la care propunem impartirea pe zile
+    GPX_DAY_GAP_HOURS = float(os.environ.get("GPX_DAY_GAP_HOURS", 5))
+    # fusul in care se decide in ce zi cade o tura sau o poza (stie de ora de vara)
+    LOCAL_TZ = os.environ.get("LOCAL_TZ", "Europe/Bucharest")
+
     # --- User initial (creat de `flask init-user` la deploy) ---
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "dumi")
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")

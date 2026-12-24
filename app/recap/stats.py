@@ -35,16 +35,37 @@ def _peak_name(t):
     return (t.peak or "").strip() or t.title
 
 
+def _outings(trails):
+    """Iesirile pe munte: zilele aceleiasi expeditii conteaza ca o singura tura.
+
+    Intoarce [(iesire, prima_zi)], unde iesire e Trip sau Trail (au aceleasi atribute).
+    """
+    seen, out = set(), []
+    for t in trails:
+        trip = getattr(t, "trip", None)
+        if trip is None:
+            out.append((t, t))
+        elif trip.id not in seen:
+            seen.add(trip.id)
+            out.append((trip, t))
+    return out
+
+
 def compute(trails, prev_trails=None):
     trails = sorted(trails, key=lambda t: t.date)
-    n = len(trails)
+    outings = _outings(trails)
+    n = len(outings)
     km = sum(t.distance_km or 0 for t in trails)
     ascent = sum(t.ascent_m or 0 for t in trails)
     descent = sum(t.descent_m or 0 for t in trails)
     dur_min = sum(t.duration_min or 0 for t in trails)
     moving_min = sum(t.moving_min or 0 for t in trails)
 
-    massifs = Counter((t.massif or "").strip() for t in trails if (t.massif or "").strip())
+    # un masiv se numara o data pe iesire, oricate zile a durat
+    massifs = Counter(m for _, m in dict.fromkeys(
+        (("trip", t.trip_id) if getattr(t, "trip_id", None) else ("trail", t.id),
+         (t.massif or "").strip())
+        for t in trails) if m)
     peaks = []
     for t in trails:
         p = (t.peak or "").strip()
@@ -60,17 +81,20 @@ def compute(trails, prev_trails=None):
             if name not in over_2500:
                 over_2500.append(name)
 
-    seasons = Counter(t.season_display for t in trails)
+    seasons = Counter(first.season_display for _, first in outings)
     months_count = [0] * 12
     months_ascent = [0] * 12
+    for _, first in outings:
+        months_count[first.date.month - 1] += 1
     for t in trails:
-        months_count[t.date.month - 1] += 1
         months_ascent[t.date.month - 1] += t.ascent_m or 0
     best_month = max(range(12), key=lambda i: (months_ascent[i], months_count[i])) if n else None
 
     highest = _record(trails, lambda t: t.elev_max_display or 0)
-    longest = _record(trails, lambda t: t.distance_km or 0)
-    steepest = _record(trails, lambda t: t.ascent_m or 0)
+    # lungimea si urcarea: pe iesire intreaga; "cea mai lunga zi" ramane pe zile
+    whole = [o for o, _ in outings]
+    longest = _record(whole, lambda t: t.distance_km or 0)
+    steepest = _record(whole, lambda t: t.ascent_m or 0)
     longest_time = _record(trails, lambda t: t.duration_min or 0)
 
     s = {
@@ -107,7 +131,7 @@ def compute(trails, prev_trails=None):
         p_km = sum(t.distance_km or 0 for t in prev_trails)
         p_asc = sum(t.ascent_m or 0 for t in prev_trails)
         s["delta"] = {
-            "count": _pct(n, len(prev_trails)),
+            "count": _pct(n, len(_outings(prev_trails))),
             "km": _pct(km, p_km),
             "ascent": _pct(ascent, p_asc),
         }

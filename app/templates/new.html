@@ -35,9 +35,9 @@
     </div>
   </div>
 
-  <label for="gpx">Fișier GPX</label>
-  <input type="file" id="gpx" name="gpx" accept=".gpx" required>
-  <div class="hint">Statisticile se calculează automat din track.</div>
+  <label for="gpx">Fișier GPX (câte unul pe zi)</label>
+  <input type="file" id="gpx" name="gpx" accept=".gpx" multiple required>
+  <div class="hint" id="gpx-hint">Tură de mai multe zile? Alege toate GPX-urile deodată, nu le uni înainte.</div>
 
   <label for="photos">Poze</label>
   <input type="file" id="photos" name="photos" accept="image/*" multiple>
@@ -65,6 +65,26 @@
    ramane creata — nu se pierde nimic. */
 (function () {
   const form = document.getElementById('trail-form');
+
+  // data turei vine din GPX, ca sa nu ramana cea de azi din greseala
+  const gpxInput = document.getElementById('gpx');
+  gpxInput.addEventListener('change', async () => {
+    const hint = document.getElementById('gpx-hint');
+    const starts = [];
+    for (const f of gpxInput.files) {
+      const m = (await f.text()).match(/<trkpt[\s\S]*?<time>([^<]+)<\/time>/);
+      const d = m && new Date(m[1].trim());
+      if (d && !isNaN(d)) starts.push(d);
+    }
+    if (!starts.length) return;
+    const first = new Date(Math.min(...starts));
+    const p = n => String(n).padStart(2, '0');
+    document.getElementById('date').value =
+      `${first.getFullYear()}-${p(first.getMonth() + 1)}-${p(first.getDate())}`;
+    hint.textContent = gpxInput.files.length > 1
+      ? `${gpxInput.files.length} GPX-uri: se salvează ca expediție, câte o zi pentru fiecare.`
+      : 'Am luat data din GPX.';
+  });
   const saveBtn = document.getElementById('save-btn');
   const errBox = document.getElementById('form-error');
   const photosInput = document.getElementById('photos');
@@ -82,16 +102,27 @@
     saveBtn.textContent = 'Salvez...';
 
     const files = Array.from(photosInput.files || []);
-    const fd = new FormData(form);
-    fd.delete('photos');  // pozele NU trec prin server
-
-    let created;
-    try {
+    const send = async (split) => {
+      const fd = new FormData(form);
+      fd.delete('photos');  // pozele NU trec prin server
+      if (split != null) fd.set('split', split);
       const r = await fetch(form.action || location.href, {
         method: 'POST', body: fd, headers: { 'Accept': 'application/json' },
       });
-      created = await r.json();
-      if (!r.ok) throw new Error(created.error || ('HTTP ' + r.status));
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || ('HTTP ' + r.status));
+      return data;
+    };
+
+    let created;
+    try {
+      created = await send(null);
+      if (created.needs_split) {
+        const lines = created.days.map((d, i) =>
+          `Ziua ${i + 1}: ${d.date}, ${d.distance_km} km, ↑${d.ascent_m} m`).join('\n');
+        created = await send(confirm('GPX-ul are o pauză lungă și pare de mai multe zile:\n\n' +
+          lines + '\n\nOK = salvează ca expediție. Renunță = o singură tură.') ? '1' : '0');
+      }
     } catch (e) {
       showError('Nu am putut salva tura: ' + (e.message || e));
       saveBtn.disabled = false;
@@ -107,7 +138,8 @@
     saveBtn.textContent = 'Urc pozele...';
     let result;
     try {
-      result = await uploadTrailPhotos(created.trail_id, files, uploadList);
+      result = await uploadTrailPhotos(created.trail_id, files, uploadList,
+                                       { distribute: !!created.trip_id });
     } catch (e) {
       showError('Tura e salvată, dar upload-ul pozelor a eșuat: ' + (e.message || e) +
                 ' — poți adăuga pozele din Editează.');

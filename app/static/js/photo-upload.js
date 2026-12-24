@@ -169,8 +169,9 @@ function photoUploadUi(listEl, files) {
 }
 
 /* Punctul de intrare: urca toate pozele pentru o tura.
-   Erorile sunt per poza — restul continua. Intoarce {ok, failed}. */
-async function uploadTrailPhotos(trailId, files, listEl) {
+   Erorile sunt per poza — restul continua. Intoarce {ok, failed}.
+   opts.distribute: la o expeditie, serverul pune fiecare poza la ziua ei. */
+async function uploadTrailPhotos(trailId, files, listEl, opts) {
   const ui = photoUploadUi(listEl, files);
   const presigned = await photoPostJson(`/trail/${trailId}/photos/presign`, {
     files: files.map((f) => ({ name: f.name, type: f.type || "image/jpeg" })),
@@ -228,7 +229,9 @@ async function uploadTrailPhotos(trailId, files, listEl) {
     Array.from({ length: Math.min(PHOTO_UPLOAD_CONCURRENCY, files.length) }, worker));
 
   if (registered.length) {
-    await photoPostJson(`/trail/${trailId}/photos/register`, { photos: registered });
+    await photoPostJson(`/trail/${trailId}/photos/register`, {
+      photos: registered, distribute: !!(opts && opts.distribute),
+    });
   }
   return { ok: registered.length, failed };
 }

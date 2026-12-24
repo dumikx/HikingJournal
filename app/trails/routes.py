@@ -1,7 +1,7 @@
 import io
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from flask import (abort, current_app, flash, jsonify, redirect,
                    render_template, request, send_file, url_for)
@@ -9,10 +9,10 @@ from flask_login import current_user, login_required
 
 from ..extensions import db
 from ..gpx_utils import match_photo_to_track, parse_gpx
-from ..models import Cost, Photo, Trail
+from ..models import Cost, Photo, Trail, Trip
 from ..money import parse_lei
 from ..storage import LocalStorage, new_key
-from . import bp
+from . import bp, trips
 
 MARCAJE = [
     ("banda_rosie", "Bandă roșie"),
@@ -54,6 +54,10 @@ def _own_trail(trail_id):
 
 def _owns_key(key):
     """True daca cheia de storage (trails/<id>/...) tine de o tura a userului."""
+    # o poza mutata in alta zi isi pastreaza cheia veche, deci cautam intai randul ei
+    p = Photo.query.filter(db.or_(Photo.key == key, Photo.original_key == key)).first()
+    if p:
+        return p.trail.user_id == current_user.id
     m = re.match(r"^trails/(\d+)/", key)
     if not m:
         return False
@@ -66,12 +70,8 @@ def _gpx_points(trail):
     if not trail.gpx_key:
         return None
     try:
-        st = _storage()
-        if isinstance(st, LocalStorage):
-            with open(st.path_for(trail.gpx_key), "rb") as fh:
-                return parse_gpx(fh, current_app.config)["_points"]
-        obj = st.client.get_object(Bucket=st.bucket, Key=trail.gpx_key)
-        return parse_gpx(obj["Body"], current_app.config)["_points"]
+        raw = trips.read_object(trail.gpx_key)
+        return parse_gpx(io.BytesIO(raw), current_app.config)["_points"]
     except Exception:
         current_app.logger.exception("Nu am putut reciti GPX-ul pentru plasarea pozelor")
         return None
@@ -167,8 +167,25 @@ def index():
     years = sorted({t.date.year for t in all_trails}, reverse=True)
     massifs = sorted({t.massif for t in all_trails if t.massif})
 
+    # zilele unei expeditii apar ca un singur card si un singur punct pe harta
+    outings, seen = [], set()
+    first_ids = set()
+    for t in sorted(trails, key=lambda t: (t.date, t.id)):
+        key = ("trip", t.trip_id) if t.trip_id else ("trail", t.id)
+        if key not in seen:
+            seen.add(key)
+            first_ids.add(t.id)
+            outings.append(t.trip or t)
+    outings.reverse()
+
     map_data = [
         {
+            "pin": t.id in first_ids,
+            "trip": {
+                "title": t.trip.name, "days": len(t.trip.days),
+                "distance_km": t.trip.distance_km, "ascent_m": t.trip.ascent_m,
+                "url": url_for("trails.trip_detail", trip_id=t.trip_id),
+            } if t.trip else None,
             "id": t.id, "title": t.title, "date": t.date.isoformat(),
             "lat": t.start_lat, "lng": t.start_lng, "track": t.track,
             "distance_km": t.distance_km, "ascent_m": t.ascent_m,
@@ -178,12 +195,12 @@ def index():
     ]
 
     totals = {
-        "count": len(trails),
+        "count": len(outings),
         "km": round(sum(t.distance_km or 0 for t in trails), 1),
         "ascent": sum(t.ascent_m or 0 for t in trails),
     }
     return render_template(
-        "index.html", trails=trails, map_data=json.dumps(map_data),
+        "index.html", outings=outings, map_data=json.dumps(map_data),
         years=years, massifs=massifs, sel_year=year, sel_massif=massif,
         totals=totals,
     )
@@ -215,55 +232,88 @@ def detail(trail_id):
 def create():
     wants_json = "application/json" in request.headers.get("Accept", "")
     if request.method == "POST":
-        gpx_file = request.files.get("gpx")
-        if not gpx_file or not gpx_file.filename:
+        def fail(msg):
             if wants_json:
-                return jsonify(error="Lipsește fișierul GPX."), 400
-            flash("Lipsește fișierul GPX.")
+                return jsonify(error=msg), 400
+            flash(msg)
             return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
-                           today=date.today().isoformat())
+                                   today=date.today().isoformat())
 
-        gpx_bytes = gpx_file.read()
+        blobs = trips.uploaded_gpx()
+        if not blobs:
+            return fail("Lipsește fișierul GPX.")
+        if len(blobs) > trips.MAX_DAYS:
+            return fail(f"Cel mult {trips.MAX_DAYS} GPX-uri într-o expediție.")
+
+        source = None  # GPX-ul unit, daca l-am impartit noi
         try:
-            stats = parse_gpx(io.BytesIO(gpx_bytes), current_app.config)
+            choice = request.form.get("split")
+            if len(blobs) == 1 and (choice == "1" or (choice is None and wants_json)):
+                parts = trips.split_by_gap(blobs[0])
+                if len(parts) > 1 and choice is None:
+                    # intrebam intai: raspunsul vine inapoi ca split=1 / split=0
+                    return jsonify(needs_split=True, days=[
+                        trips.day_summary(d) for d in trips.parse_days(parts)])
+                if len(parts) > 1:
+                    source, blobs = blobs[0], parts
+            days = trips.parse_days(blobs)
         except Exception as e:
-            if wants_json:
-                return jsonify(error=f"GPX invalid: {e}"), 400
-            flash(f"GPX invalid: {e}")
-            return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
-                           today=date.today().isoformat())
+            return fail(f"GPX invalid: {e}")
 
-        trail = Trail(
-            user_id=current_user.id,
-            title=request.form.get("title", "").strip() or gpx_file.filename,
-            date=date.fromisoformat(request.form.get("date") or date.today().isoformat()),
-            massif=request.form.get("massif", "").strip() or None,
-            peak=request.form.get("peak", "").strip() or None,
-            marcaj=request.form.get("marcaj") or None,
-            season=_season_from_form(),
-            notes=request.form.get("notes", "").strip() or None,
-            distance_km=stats["distance_km"], ascent_m=stats["ascent_m"],
-            descent_m=stats["descent_m"], elev_min_m=stats["elev_min_m"],
-            elev_max_m=stats["elev_max_m"], duration_min=stats["duration_min"],
-            moving_min=stats["moving_min"], start_lat=stats["start_lat"],
-            start_lng=stats["start_lng"], track_json=json.dumps(stats["track"]),
-            profile_json=json.dumps(stats["profile"]),
-        )
-        db.session.add(trail)
-        db.session.flush()  # avem nevoie de trail.id pentru cheile de storage
+        first_date = date.fromisoformat(request.form.get("date") or date.today().isoformat())
+        title = request.form.get("title", "").strip() or \
+            next(f.filename for f in request.files.getlist("gpx") if f.filename)
+        peak = request.form.get("peak", "").strip() or None
+        notes = request.form.get("notes", "").strip() or None
+        many = len(days) > 1
+        trip = None
+        if many:
+            trip = Trip(user_id=current_user.id, name=title[:200], notes=notes)
+            db.session.add(trip)
+        top = trips.highest_index(days)
 
-        gpx_key = new_key(trail.id, "gpx", gpx_file.filename)
-        _storage().put(gpx_key, gpx_bytes, "application/gpx+xml")
-        trail.gpx_key = gpx_key
+        trails = []
+        for i, d in enumerate(days):
+            t = Trail(
+                user_id=current_user.id, trip=trip,
+                title=f"{title[:185]} — Ziua {i + 1}" if many else title,
+                date=first_date,
+                massif=request.form.get("massif", "").strip() or None,
+                peak=peak if i == top else None,
+                marcaj=request.form.get("marcaj") or None,
+                season=_season_from_form(),
+                notes=None if many else notes,
+            )
+            if many:  # la mai multe zile, data vine din fiecare GPX
+                t.date = d["window"][0].date() if d["window"] else \
+                    first_date + timedelta(days=i)
+            trips.apply_stats(t, d["stats"])
+            db.session.add(t)
+            trails.append(t)
+        db.session.flush()  # avem nevoie de id-uri pentru cheile de storage
 
-        n = _attach_photos(trail, request.files.getlist("photos"), stats["_points"])
+        for t, d in zip(trails, days):
+            trips.store_gpx(t, d["raw"])
+        trail = trails[0]
+        if source:
+            trip.source_gpx_key = new_key(trail.id, "gpx", "unit.gpx")
+            _storage().put(trip.source_gpx_key, source, "application/gpx+xml")
+
+        n = _attach_photos(trail, request.files.getlist("photos"),
+                           None if many else days[0]["stats"]["_points"])
+        if many and n:
+            db.session.flush()
+            trips.assign_photos(Photo.query.filter_by(trail_id=trail.id).all(), trails, days)
         db.session.commit()
-        flash(f"Tură salvată — {n} poze adăugate." if n else "Tură salvată.")
+        what = f"Expediție salvată — {len(days)} zile" if many else "Tură salvată"
+        flash(f"{what} — {n} poze adăugate." if n else f"{what}.")
+        target = url_for("trails.trip_detail", trip_id=trip.id) if many \
+            else url_for("trails.detail", trail_id=trail.id)
         if wants_json:
             # fluxul AJAX din new.html: creeaza tura, apoi urca pozele direct in R2
-            return jsonify(trail_id=trail.id,
-                           redirect=url_for("trails.detail", trail_id=trail.id))
-        return redirect(url_for("trails.detail", trail_id=trail.id))
+            return jsonify(trail_id=trail.id, trip_id=trip.id if many else None,
+                           redirect=target)
+        return redirect(target)
 
     return render_template("new.html", marcaje=MARCAJE, seasons=SEASONS,
                            today=date.today().isoformat())
@@ -296,11 +346,13 @@ def edit(trail_id):
         if any(f.filename for f in files):
             _attach_photos(trail, files, _gpx_points(trail))
 
+        trips.update_trip_from_form(trail)
         db.session.commit()
         flash("Tură actualizată.")
         return redirect(url_for("trails.detail", trail_id=trail.id))
 
-    return render_template("edit.html", trail=trail, marcaje=MARCAJE, seasons=SEASONS)
+    return render_template("edit.html", trail=trail, marcaje=MARCAJE, seasons=SEASONS,
+                           trips=trips.user_trips())
 
 
 @bp.route("/trail/<int:trail_id>/costs", methods=["POST"])
@@ -323,12 +375,13 @@ def add_cost(trail_id):
 @login_required
 def delete_cost(cost_id):
     cost = db.session.get(Cost, cost_id) or abort(404)
-    if cost.trail.user_id != current_user.id:
+    if (cost.trail or cost.trip).user_id != current_user.id:
         abort(404)
-    trail_id = cost.trail_id
+    back = url_for("trails.detail", trail_id=cost.trail_id) if cost.trail_id \
+        else url_for("trails.trip_detail", trip_id=cost.trip_id)
     db.session.delete(cost)
     db.session.commit()
-    return redirect(url_for("trails.detail", trail_id=trail_id) + "#costuri")
+    return redirect(back + "#costuri")
 
 
 @bp.route("/trail/<int:trail_id>/photos/presign", methods=["POST"])
@@ -420,6 +473,10 @@ def register_photos(trail_id):
         db.session.add(p)
         added.append(p)
 
+    if data.get("distribute") and trail.trip:
+        # poze urcate pentru toata expeditia: fiecare merge la ziua ei
+        db.session.flush()
+        trips.distribute_in_trip(trail.trip, added)
     db.session.commit()
     return jsonify(added=len(added), photo_ids=[p.id for p in added])
 
@@ -440,9 +497,22 @@ def delete(trail_id):
             st.delete(trail.gpx_key)
         except Exception:
             current_app.logger.exception("Nu am putut sterge GPX-ul %s", trail.gpx_key)
-    db.session.delete(trail)
+    trip = trail.trip
+    if trip and len(trip.days) == 1:
+        # ultima zi: dispare si expeditia, cu GPX-ul unit cu tot
+        if trip.source_gpx_key:
+            trips.delete_object(trip.source_gpx_key)
+        db.session.delete(trail)
+        db.session.flush()
+        db.session.refresh(trip)
+        db.session.delete(trip)
+        trip = None
+    else:
+        db.session.delete(trail)
     db.session.commit()
     flash("Tură ștearsă.")
+    if trip:
+        return redirect(url_for("trails.trip_detail", trip_id=trip.id))
     return redirect(url_for("trails.index"))
 
 

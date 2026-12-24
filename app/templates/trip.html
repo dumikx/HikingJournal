@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% from "_season.html" import season_badge %}
+{% block title %}{{ trip.name }} — Carnet de munte{% endblock %}
+{% set colors = ["#c1301f", "#1f4e9c", "#e0a800", "#2f7d4f", "#7a4a9e", "#22332c"] %}
+{% block content %}
+<div class="trail-head">
+  <div class="line1">
+    {{ season_badge(trip, 24) }}
+    <h1>{{ trip.name }}</h1>
+    <div class="trail-actions">
+      {% if trip.source_gpx_key %}<a class="btn btn-ghost" href="{{ url_for('trails.trip_source_gpx', trip_id=trip.id) }}" title="GPX-ul unit din care a fost împărțită expediția">GPX unit</a>{% endif %}
+      <form method="post" action="{{ url_for('trails.trip_dissolve', trip_id=trip.id) }}"
+            onsubmit="return confirm('Desfaci expediția? Zilele și pozele rămân, ca ture separate.');">
+        <button class="btn btn-ghost" type="submit">Desfă</button>
+      </form>
+    </div>
+  </div>
+  <div class="meta">
+    {{ trip.days|length }} {{ 'zi' if trip.days|length == 1 else 'zile' }}{% if trip.date %} · {{ trip.date.strftime("%d.%m") }}–{{ trip.date_end.strftime("%d.%m.%Y") }}{% endif %}{% if trip.massif %} · {{ trip.massif }}{% endif %}{% if trip.peak %} · {{ trip.peak }}{% endif %}
+  </div>
+</div>
+
+<div class="statbar">
+  <div class="stat"><div class="k">Distanță</div><div class="v">{{ trip.distance_km }} <small>km</small></div></div>
+  <div class="stat"><div class="k">Urcare</div><div class="v">{{ trip.ascent_m }} <small>m</small></div></div>
+  <div class="stat"><div class="k">Coborâre</div><div class="v">{{ trip.descent_m }} <small>m</small></div></div>
+  <div class="stat"><div class="k">Altitudine</div><div class="v">{{ trip.elev_min_m }}–{{ trip.elev_max_display }} <small>m</small></div></div>
+  {% if trip.duration_min %}
+  <div class="stat" title="suma zilelor, fără nopți"><div class="k">Durată</div><div class="v">{{ trip.duration_min // 60 }}h{{ '%02d' % (trip.duration_min % 60) }}</div></div>
+  {% endif %}
+  {% if trip.moving_min %}
+  <div class="stat"><div class="k">În mișcare</div><div class="v">{{ trip.moving_min // 60 }}h{{ '%02d' % (trip.moving_min % 60) }}</div></div>
+  {% endif %}
+  {% if trip.cost_total_bani %}
+  <div class="stat"><div class="k">Cost</div><div class="v">{{ trip.cost_total_bani | lei }}</div></div>
+  {% endif %}
+</div>
+
+<div id="trail-map"></div>
+
+<div id="profile-wrap">
+  <div id="profile-readout">Profil de elevație — treci cu mouse-ul peste grafic</div>
+  <svg id="profile" width="100%" height="150" preserveAspectRatio="none"></svg>
+</div>
+
+<div class="section-title">Zilele</div>
+<div class="trip-days">
+  {% for t in trip.days %}
+  <a class="trip-day" href="{{ url_for('trails.detail', trail_id=t.id) }}">
+    <span class="day-dot" style="background:{{ colors[loop.index0 % colors|length] }}"></span>
+    <div>
+      <h3>{{ t.title }}</h3>
+      <div class="meta">{{ t.date.strftime("%d.%m.%Y") }} · {{ t.distance_km }} km · ↑ {{ t.ascent_m }} m{% if t.duration_min %} · {{ t.duration_min // 60 }}h{{ '%02d' % (t.duration_min % 60) }}{% endif %}{% if t.photos %} · {{ t.photos|length }} poze{% endif %}</div>
+    </div>
+    <svg class="spark" width="160" height="36" viewBox="0 0 160 36" aria-hidden="true"><polyline points="{{ t.spark_points() }}"></polyline></svg>
+  </a>
+  {% endfor %}
+</div>
+
+<div class="section-title section-head">
+  <span>Poze ({{ photos|length }})</span>
+  <span class="section-actions">
+    <button class="btn btn-ghost btn-small" type="button" id="add-photos-btn">+ Adaugă poze</button>
+  </span>
+</div>
+<input type="file" id="add-photos" accept="image/*" multiple hidden>
+<div class="hint">Pozele noi ajung singure la ziua lor. Ca să ștergi sau să muți poze, deschide ziua.</div>
+<div id="upload-list" class="upload-list"></div>
+<div id="add-photos-error" class="form-error" style="display:none"></div>
+{% for day, items in photos|groupby("day") %}
+<div class="day-label"><span class="day-dot" style="background:{{ colors[(day - 1) % colors|length] }}"></span>Ziua {{ day }}</div>
+<div class="gallery">
+  {% for p in items %}
+  <figure data-id="{{ p.id }}"><img src="{{ p.url }}" alt="{{ trip.name }}, ziua {{ day }}" loading="lazy">
+    {% if p.taken_at %}<span class="ph-time">{{ p.taken_at }}</span>{% endif %}</figure>
+  {% endfor %}
+</div>
+{% endfor %}
+
+{% if trip.notes or trip.days|selectattr("notes")|list %}
+<div class="section-title">Notițe</div>
+{% if trip.notes %}<div class="notes">{{ trip.notes }}</div>{% endif %}
+{% for t in trip.days if t.notes %}
+<div class="day-label">{{ t.title }}</div>
+<div class="notes">{{ t.notes }}</div>
+{% endfor %}
+{% endif %}
+
+<div class="section-title" id="costuri">Costuri{% if trip.cost_total_bani %} · {{ trip.cost_total_bani | lei }}{% endif %}</div>
+<div class="costs">
+  {% for c in trip.costs %}
+  <div class="cost-row">
+    <span class="cost-label">{{ c.label }}</span>
+    <span class="cost-amt">{{ c.amount_bani | lei }}</span>
+    <form method="post" action="{{ url_for('trails.delete_cost', cost_id=c.id) }}">
+      <button class="cl-x" type="submit" aria-label="Șterge">×</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% for t in trip.days if t.costs %}
+  <div class="cost-row">
+    <span class="cost-label"><a href="{{ url_for('trails.detail', trail_id=t.id) }}#costuri">{{ t.title }}</a></span>
+    <span class="cost-amt">{{ t.cost_total_bani | lei }}</span>
+  </div>
+  {% endfor %}
+  {% if trip.cost_total_bani %}
+  <div class="cost-total"><span>Total</span><span>{{ trip.cost_total_bani | lei }}</span></div>
+  {% endif %}
+  <form class="cost-add" method="post" action="{{ url_for('trails.trip_add_cost', trip_id=trip.id) }}">
+    <input type="text" name="label" placeholder="ex. Transport" maxlength="120" required>
+    <input type="text" inputmode="decimal" name="amount" placeholder="lei" required>
+    <button class="btn btn-ghost btn-small" type="submit">Adaugă</button>
+  </form>
+</div>
+
+<details class="trip-edit">
+  <summary>Editează numele și notițele expediției</summary>
+  <form method="post" action="{{ url_for('trails.trip_edit', trip_id=trip.id) }}">
+    <label for="name">Nume</label>
+    <input type="text" id="name" name="name" value="{{ trip.name }}" maxlength="200" required>
+    <label for="notes">Notițe</label>
+    <textarea id="notes" name="notes">{{ trip.notes or '' }}</textarea>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Salvează</button></div>
+  </form>
+</details>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
+<script src="{{ url_for('static', filename='js/photo-upload.js') }}"></script>
+<script>
+const days = {{ days|tojson }};
+const photos = {{ photos|tojson }};
+const COLORS = {{ colors|tojson }};
+const colorOf = n => COLORS[(n - 1) % COLORS.length];
+let openLightbox = () => {};
+
+/* --- harta: cate o culoare pe zi --- */
+const map = L.map('trail-map');
+L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+  maxZoom: 17,
+  attribution: 'Hartă: © OpenStreetMap, SRTM | © OpenTopoMap (CC-BY-SA)'
+}).addTo(map);
+const bounds = L.latLngBounds();
+days.forEach(d => {
+  if (d.track.length < 2) return;
+  const line = L.polyline(d.track, { color: colorOf(d.n), weight: 3.5, opacity: .85 })
+    .addTo(map).bindTooltip(`Ziua ${d.n} · ${d.date}`, { sticky: true });
+  line.on('click', () => { location.href = d.url; });
+  L.circleMarker(d.track[0], { radius: 6, color: colorOf(d.n), fillColor: '#fff', fillOpacity: 1, weight: 2.5 })
+    .addTo(map).bindTooltip(`Start ziua ${d.n}`);
+  bounds.extend(line.getBounds());
+});
+if (bounds.isValid()) map.fitBounds(bounds.pad(0.1)); else map.setView([45.75, 24.75], 7);
+
+photos.forEach((p, i) => {
+  if (p.lat == null) return;
+  L.circleMarker([p.lat, p.lng], {
+    radius: 5, color: '#22332c', weight: 1, fillColor: '#e0a800', fillOpacity: .95
+  }).addTo(map).bindPopup(`<div style="width:220px">` +
+    `<img src="${p.url}" onclick="openLightbox(${i})" ` +
+    `style="max-width:100%;max-height:280px;display:block;margin:0 auto;cursor:zoom-in">` +
+    `<small>Ziua ${p.day}${p.taken_at ? ' · ' + p.taken_at : ''}</small></div>`);
+});
+
+/* --- profilurile zilelor cap la cap, fiecare in culoarea ei --- */
+(function () {
+  const svg = document.getElementById('profile');
+  const readout = document.getElementById('profile-readout');
+  const pts = [];
+  let offset = 0;
+  days.forEach(d => {
+    const dist = d.profile.d || [];
+    if (dist.length < 2) return;
+    dist.forEach((x, i) => pts.push({ km: offset + x, dayKm: x, e: d.profile.e[i], n: d.n }));
+    offset += dist[dist.length - 1];
+  });
+  if (pts.length < 2) { svg.parentElement.style.display = 'none'; return; }
+
+  const W = 1000, H = 150, P = 6;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const es = pts.map(p => p.e), lo = Math.min(...es), span = (Math.max(...es) - lo) || 1;
+  const X = p => P + p.km / (offset || 1) * (W - 2 * P);
+  const Y = p => H - P - (p.e - lo) / span * (H - 2 * P);
+  let html = '';
+  days.forEach(d => {
+    const own = pts.filter(p => p.n === d.n);
+    if (!own.length) return;
+    const line = own.map(p => `${X(p)},${Y(p)}`).join(' ');
+    const x0 = X(own[0]), x1 = X(own[own.length - 1]);
+    html += `<polygon points="${x0},${H - P} ${line} ${x1},${H - P}" fill="${colorOf(d.n)}" fill-opacity=".14"/>` +
+            `<polyline points="${line}" fill="none" stroke="${colorOf(d.n)}" stroke-width="2"/>`;
+  });
+  svg.innerHTML = html + `<line id="pf-cursor" y1="${P}" y2="${H - P}" stroke="#22332c" stroke-width="1.5" opacity="0"/>`;
+  const cursor = svg.querySelector('#pf-cursor');
+  svg.addEventListener('mousemove', ev => {
+    const r = svg.getBoundingClientRect();
+    const km = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * offset;
+    const p = pts.find(q => q.km >= km) || pts[pts.length - 1];
+    cursor.setAttribute('x1', X(p)); cursor.setAttribute('x2', X(p));
+    cursor.setAttribute('opacity', 1);
+    readout.textContent = `ziua ${p.n}, km ${p.dayKm.toFixed(1)} — ${p.e} m`;
+  });
+  svg.addEventListener('mouseleave', () => {
+    cursor.setAttribute('opacity', 0);
+    readout.textContent = 'Profil de elevație — treci cu mouse-ul peste grafic';
+  });
+})();
+
+/* --- poze: galerie mare + adaugare --- */
+document.querySelectorAll('.gallery figure').forEach((f, i) => {
+  f.dataset.index = i;
+  f.addEventListener('click', () => openLightbox(i));
+});
+(function () {
+  const btn = document.getElementById('add-photos-btn');
+  const input = document.getElementById('add-photos');
+  const errBox = document.getElementById('add-photos-error');
+  const firstDay = {{ (trip.days[0].id if trip.days else none)|tojson }};
+  if (firstDay == null) { btn.hidden = true; return; }
+  btn.addEventListener('click', () => input.click());
+  input.addEventListener('change', async () => {
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    errBox.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Urc pozele...';
+    let msg = null;
+    try {
+      const r = await uploadTrailPhotos(firstDay, files, document.getElementById('upload-list'),
+                                        { distribute: true });
+      if (!r.failed) { location.reload(); return; }
+      msg = `${r.failed} poze au eșuat (detalii mai sus), ${r.ok} salvate — apar la reîncărcarea paginii.`;
+    } catch (e) {
+      msg = 'Upload eșuat: ' + (e.message || e) + ' — încearcă din nou.';
+    }
+    errBox.textContent = msg;
+    errBox.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = '+ Adaugă poze';
+    input.value = '';
+  });
+})();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.css">
+<script type="module">
+import PhotoSwipeLightbox from 'https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe-lightbox.esm.min.js';
+const lightbox = new PhotoSwipeLightbox({
+  dataSource: photos.map(p => ({ src: p.url })),
+  pswpModule: () => import('https://cdn.jsdelivr.net/npm/photoswipe@5.4.4/dist/photoswipe.esm.min.js'),
+  wheelToZoom: true, loop: photos.length > 1,
+});
+// dimensiunile vin din miniatura (acelasi fisier), ca pe pagina turei
+lightbox.addFilter('itemData', (item, i) => {
+  const img = document.querySelector(`.gallery figure[data-index="${i}"] img`);
+  if (img) {
+    item.element = img;
+    item.msrc = img.currentSrc || img.src;
+    if (img.naturalWidth) { item.width = img.naturalWidth; item.height = img.naturalHeight; }
+  }
+  if (!item.width) { item.width = innerWidth; item.height = innerHeight; }
+  return item;
+});
+lightbox.on('loadComplete', ({ slide, content }) => {
+  const el = content.element;
+  if (el && el.naturalWidth && slide.data.width !== el.naturalWidth) {
+    slide.data.width = el.naturalWidth;
+    slide.data.height = el.naturalHeight;
+    slide.pswp.refreshSlideContent(slide.index);
+  }
+});
+lightbox.on('uiRegister', () => lightbox.pswp.ui.registerElement({
+  name: 'original', order: 8, isButton: true, tagName: 'a', html: 'Original',
+  onInit: (el, pswp) => {
+    el.setAttribute('target', '_blank');
+    el.setAttribute('rel', 'noopener');
+    pswp.on('change', () => { el.href = photos[pswp.currIndex].orig_url; });
+  },
+}));
+lightbox.init();
+openLightbox = i => lightbox.loadAndOpen(i);
+</script>
+{% endblock %}

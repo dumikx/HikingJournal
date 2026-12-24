@@ -378,3 +378,33 @@ h1 { font-family: var(--display); font-weight: 800; font-size: 30px;
                           font-family: var(--mono); font-size: 12px;
                           color: var(--ink-soft); padding-top: 6px; }
 .recap-strip figcaption a { color: var(--blaze); }
+
+/* ---------- expeditii (ture de mai multe zile) ---------- */
+.card-trip { border-left: 6px solid var(--blaze); }
+.trip-nav { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 4px;
+            font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
+.trip-nav a:first-child { color: var(--blaze); }
+.trip-days { display: grid; gap: 10px; }
+.trip-day { display: grid; grid-template-columns: 14px minmax(0, 1fr) 160px; gap: 4px 14px;
+            align-items: center; background: var(--card); border: 1.5px solid var(--line);
+            padding: 12px 16px; text-decoration: none; }
+.trip-day:hover { border-color: var(--ink); }
+.trip-day h3 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 16px; }
+.trip-day .meta { font-family: var(--mono); font-size: 12.5px; color: var(--ink-soft); }
+.trip-day .spark polyline { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.day-dot { width: 14px; height: 14px; border: 1.5px solid var(--ink); display: inline-block; }
+.day-label { font-family: var(--mono); font-size: 13px; color: var(--ink-soft);
+             margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+.trip-edit { max-width: 640px; margin-top: 26px; }
+.trip-edit summary { cursor: pointer; font-family: var(--mono); font-size: 13px; }
+.select-bar select { width: auto; padding: 4px 8px; font-size: 13px; }
+.split-table { width: 100%; border-collapse: collapse; margin-top: 16px;
+               font-family: var(--mono); font-size: 13px; }
+.split-table th, .split-table td { text-align: right; padding: 8px 6px;
+                                   border-bottom: 1px solid var(--line); }
+.split-table th:first-child, .split-table td:first-child { text-align: left; }
+.split-table tfoot td { border-top: 2px solid var(--ink); border-bottom: none; }
+@media (max-width: 640px) {
+  .trip-day { grid-template-columns: 14px minmax(0, 1fr); }
+  .trip-day .spark { display: none; }
+}

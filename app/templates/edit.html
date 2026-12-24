@@ -46,6 +46,18 @@
     </div>
   </div>
 
+  <label for="trip_id">Expediție</label>
+  <select id="trip_id" name="trip_id">
+    <option value="">— tură de sine stătătoare</option>
+    {% for t in trips %}
+    <option value="{{ t.id }}" {% if trail.trip_id == t.id %}selected{% endif %}>{{ t.name }}{% if t.date %} ({{ t.date.strftime("%d.%m.%Y") }}){% endif %}</option>
+    {% endfor %}
+    <option value="new">+ Expediție nouă…</option>
+  </select>
+  <input type="text" id="trip_name" name="trip_name" maxlength="200" hidden
+         placeholder="Numele expediției" aria-label="Numele expediției noi">
+  <div class="hint">Leagă mai multe ture la un loc, câte una pe zi. Ordinea vine din dată.</div>
+
   <label for="photos">Adaugă poze</label>
   <input type="file" id="photos" name="photos" accept="image/*" multiple>
   <div class="hint">Se urcă direct în storage și se plasează pe traseu după EXIF.</div>
@@ -67,6 +79,12 @@
 <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
 <script src="{{ url_for('static', filename='js/photo-upload.js') }}"></script>
 <script>
+(() => {
+  const sel = document.getElementById('trip_id'), name = document.getElementById('trip_name');
+  const sync = () => { name.hidden = sel.value !== 'new'; name.required = !name.hidden; };
+  sel.addEventListener('change', () => { sync(); if (!name.hidden) name.focus(); });
+  sync();
+})();
 /* Pozele noi se urca direct in R2 inainte de submit; campurile formularului
    se trimit apoi normal (fara fisiere). Daca o poza esueaza, restul raman
    salvate si formularul se opreste ca sa vezi eroarea. */
